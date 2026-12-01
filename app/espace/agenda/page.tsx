@@ -1,10 +1,12 @@
 "use client";
 import { useMemo, useState } from "react";
+import { Button, Confirm, Field, inputCls } from "@/components/espace/ui";
+import { cancel, reschedule, restore, toBookedAt, updateContact } from "@/lib/espace/bookingActions";
 import { useEspace } from "@/components/espace/EspaceShell";
 import { type Booking, DAYS, MONTHS, dayKey, dow, fmtDate, fmtEuros, fmtTime, wall } from "@/lib/espace/data";
 
-// Agenda grand écran, en lecture : les modifications (déplacer, annuler)
-// restent dans l'app, qui gère les emails clientes et les acomptes.
+// Agenda grand écran. Déplacer (fiche ou glisser-déposer), annuler, réactiver :
+// mêmes écritures que l'app, la cliente est prévenue par email (booking-changed).
 
 const HOUR_PX = 56;
 const STATUS_STYLE: Record<string, string> = {
@@ -17,7 +19,9 @@ const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 864e5);
 const startOfWeek = (d: Date) => { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); return addDays(x, -dow(x)); };
 
 export default function AgendaPage() {
-  const { bookings, now } = useEspace();
+  const { bookings, now, reload } = useEspace();
+  const [drop, setDrop] = useState<{ b: Booking; iso: string } | null>(null);
+  const [dropErr, setDropErr] = useState("");
   const [view, setView] = useState<"week" | "month">("week");
   const [anchor, setAnchor] = useState(() => now);
   const [showCancelled, setShowCancelled] = useState(false);
@@ -65,16 +69,33 @@ export default function AgendaPage() {
         </div>
       </div>
 
-      {view === "week" ? <Week start={weekStart} byDay={byDay} now={now} onOpen={setOpen} />
+      {view === "week" ? <Week start={weekStart} byDay={byDay} now={now} onOpen={setOpen} onDrop={(b, iso) => { setDropErr(""); setDrop({ b, iso }); }} />
         : <Month start={monthStart} byDay={byDay} now={now} onPick={d => { setAnchor(d); setView("week"); }} />}
 
-      <p className="text-xs text-stone-400">Pour déplacer ou annuler un RDV, utilise l&apos;app : la cliente est prévenue par email et l&apos;acompte est géré automatiquement.</p>
-      {open && <Detail b={open} onClose={() => setOpen(null)} />}
+      <p className="text-xs text-stone-400">Glisse un RDV pour le déplacer, ou clique dessus pour le modifier. La cliente est prévenue par email à chaque changement.</p>
+      {open && <Detail b={open} all={bookings} now={now} onClose={() => setOpen(null)} onChanged={() => { setOpen(null); reload(); }} />}
+      {drop && (
+        <Confirm title="Déplacer ce rendez-vous ?" onClose={() => setDrop(null)}
+          body={<>
+            {drop.b.client_name} · {drop.b.service_name}<br />
+            <span className="line-through text-stone-400">{fmtDate(wall(drop.b), { weekday: "long", day: "numeric", month: "long" })} à {fmtTime(wall(drop.b))}</span><br />
+            → <strong>{fmtDate(new Date(drop.iso), { weekday: "long", day: "numeric", month: "long" })} à {fmtTime(new Date(drop.iso))}</strong>
+            <p className="mt-2">La cliente recevra un email avec le nouvel horaire.</p>
+            {dropErr && <p className="text-red-600 mt-2">{dropErr}</p>}
+          </>}
+          actions={<><Button onClick={() => setDrop(null)}>Annuler</Button><Button variant="primary" onClick={async () => {
+            const e = await reschedule(drop.b, bookings, drop.iso);
+            if (e) return setDropErr(e);
+            setDrop(null); reload();
+          }}>Déplacer</Button></>} />
+      )}
     </div>
   );
 }
 
-function Week({ start, byDay, now, onOpen }: { start: Date; byDay: Map<string, Booking[]>; now: Date; onOpen: (b: Booking) => void }) {
+function Week({ start, byDay, now, onOpen, onDrop }: { start: Date; byDay: Map<string, Booking[]>; now: Date; onOpen: (b: Booking) => void; onDrop: (b: Booking, iso: string) => void }) {
+  const [dragging, setDragging] = useState<Booking | null>(null);
+  const [ghost, setGhost] = useState<{ day: string; min: number } | null>(null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const list = days.flatMap(d => byDay.get(dayKey(d)) ?? []);
   const hs = list.map(b => wall(b).getUTCHours());
@@ -103,7 +124,29 @@ function Week({ start, byDay, now, onOpen }: { start: Date; byDay: Map<string, B
           {days.map(d => {
             const k = dayKey(d);
             return (
-              <div key={k} className="relative border-l border-stone-100">
+              <div key={k} className="relative border-l border-stone-100"
+                onDragOver={e => {
+                  if (!dragging) return;
+                  e.preventDefault();
+                  const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+                  const min = Math.max(0, Math.round((from * 60 + (y / HOUR_PX) * 60) / 15) * 15);
+                  if (ghost?.day !== k || ghost.min !== min) setGhost({ day: k, min });
+                }}
+                onDragLeave={() => setGhost(g => (g?.day === k ? null : g))}
+                onDrop={e => {
+                  e.preventDefault();
+                  if (dragging && ghost) {
+                    const iso = toBookedAt(k, `${String(Math.floor(ghost.min / 60)).padStart(2, "0")}:${String(ghost.min % 60).padStart(2, "0")}`);
+                    if (new Date(iso).getTime() !== wall(dragging).getTime()) onDrop(dragging, iso);
+                  }
+                  setDragging(null); setGhost(null);
+                }}>
+                {ghost?.day === k && dragging && (
+                  <div className="absolute left-1 right-1 rounded-md border-2 border-dashed border-accent-500 bg-accent-50/60 z-10 pointer-events-none text-[11px] px-1.5 font-semibold text-accent-700"
+                    style={{ top: (ghost.min - from * 60) / 60 * HOUR_PX, height: Math.max(22, (dragging.duration_min ?? 60) / 60 * HOUR_PX - 2) }}>
+                    {String(Math.floor(ghost.min / 60)).padStart(2, "0")}:{String(ghost.min % 60).padStart(2, "0")}
+                  </div>
+                )}
                 {hours.map(h => <div key={h} style={{ height: HOUR_PX }} className="border-t border-stone-100" />)}
                 {k === today && (() => {
                   const top = ((now.getUTCHours() - from) * 60 + now.getUTCMinutes()) / 60 * HOUR_PX;
@@ -114,7 +157,10 @@ function Week({ start, byDay, now, onOpen }: { start: Date; byDay: Map<string, B
                   const h = Math.max(22, (b.duration_min ?? 60) / 60 * HOUR_PX - 2);
                   return (
                     <button key={b.id} onClick={() => onOpen(b)} style={{ top, height: h }}
-                      className={`absolute left-1 right-1 border-l-4 rounded-md px-1.5 py-0.5 text-left text-[11px] leading-tight overflow-hidden hover:shadow ${STATUS_STYLE[b.status] ?? STATUS_STYLE.confirmed}`}>
+                      draggable={b.status === "confirmed" && s > now}
+                      onDragStart={e => { e.dataTransfer.effectAllowed = "move"; setDragging(b); }}
+                      onDragEnd={() => { setDragging(null); setGhost(null); }}
+                      className={`absolute left-1 right-1 border-l-4 rounded-md cursor-grab active:cursor-grabbing ${dragging?.id === b.id ? "opacity-40" : ""} px-1.5 py-0.5 text-left text-[11px] leading-tight overflow-hidden hover:shadow ${STATUS_STYLE[b.status] ?? STATUS_STYLE.confirmed}`}>
                       <span className="font-semibold">{fmtTime(s)}</span> {b.client_name}
                       <span className="block opacity-75 truncate">{b.service_name}</span>
                     </button>
@@ -166,27 +212,75 @@ function Month({ start, byDay, now, onPick }: { start: Date; byDay: Map<string, 
   );
 }
 
-function Detail({ b, onClose }: { b: Booking; onClose: () => void }) {
+function Detail({ b, all, now, onClose, onChanged }: { b: Booking; all: Booking[]; now: Date; onClose: () => void; onChanged: () => void }) {
   const s = wall(b);
   const STATUS: Record<string, string> = { confirmed: "Confirmé", cancelled: "Annulé", pending: "En attente de paiement" };
   const DEP: Record<string, string> = { paid: "payé", refunded: "remboursé", kept: "gardé", pending: "en attente", expired: "expiré" };
+  const future = s > now;
+  const paidDeposit = b.deposit_status === "paid" && Number(b.deposit_amount) > 0;
+  const [mode, setMode] = useState<"view" | "move" | "edit" | "cancel">("view");
+  const [date, setDate] = useState(b.booked_at.slice(0, 10));
+  const [time, setTime] = useState(fmtTime(s));
+  const [name, setName] = useState(b.client_name ?? ""); const [phone, setPhone] = useState(b.client_phone ?? ""); const [email, setEmail] = useState(b.client_email ?? "");
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const run = async (f: () => Promise<string | null>) => { setBusy(true); setErr(""); const e = await f(); setBusy(false); if (e) setErr(e); else onChanged(); };
+
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
-      <div className="w-full max-w-sm bg-surface rounded-2xl p-6" onClick={e => e.stopPropagation()}>
+      <div className="w-full max-w-md bg-surface rounded-2xl p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex justify-between">
-          <p className="text-xs text-stone-500">{STATUS[b.status] ?? b.status}</p>
-          <button onClick={onClose} className="text-stone-400 text-xl leading-none">×</button>
+          <span className={`text-xs rounded-full px-2 py-0.5 ${b.status === "cancelled" ? "bg-stone-100 text-stone-500" : b.status === "pending" ? "bg-amber-50 text-amber-800" : "bg-accent-50 text-accent-700"}`}>{STATUS[b.status] ?? b.status}</span>
+          <button onClick={onClose} aria-label="Fermer" className="text-stone-400 text-xl leading-none">×</button>
         </div>
-        <h2 className="font-head text-xl font-semibold text-stone-900 mt-1">{b.client_name}</h2>
+        <h2 className="font-head text-xl font-semibold text-stone-900 mt-2">{b.client_name}</h2>
         <p className="text-sm text-stone-600 capitalize">{fmtDate(s, { weekday: "long", day: "numeric", month: "long" })} · {fmtTime(s)} · {b.duration_min ?? "?"} min</p>
-        <dl className="mt-4 text-sm grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+
+        {mode === "view" && <dl className="mt-4 text-sm grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
           <dt className="text-stone-500">Prestation</dt><dd>{b.service_name}</dd>
           <dt className="text-stone-500">Prix</dt><dd>{b.price != null ? fmtEuros(Number(b.price)) : "—"}</dd>
           {b.deposit_amount ? <><dt className="text-stone-500">Acompte</dt><dd>{fmtEuros(Number(b.deposit_amount))} {DEP[b.deposit_status ?? ""] ?? ""}</dd></> : null}
           {b.location_label && <><dt className="text-stone-500">Lieu</dt><dd>{b.location_label}</dd></>}
           {b.client_phone && <><dt className="text-stone-500">Téléphone</dt><dd><a className="text-accent-600" href={`tel:${b.client_phone.replace(/\s/g, "")}`}>{b.client_phone}</a></dd></>}
           {b.client_email && <><dt className="text-stone-500">Email</dt><dd className="truncate"><a className="text-accent-600" href={`mailto:${b.client_email}`}>{b.client_email}</a></dd></>}
-        </dl>
+        </dl>}
+
+        {mode === "move" && <div className="mt-4 flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Date"><input type="date" value={date} onChange={e => setDate(e.target.value)} className={inputCls} /></Field>
+            <Field label="Heure"><input type="time" step={300} value={time} onChange={e => setTime(e.target.value)} className={inputCls} /></Field>
+          </div>
+          <p className="text-xs text-stone-500">La cliente recevra un email avec le nouvel horaire. Tu peux choisir un horaire hors de tes dispos (arrangement avec elle).</p>
+        </div>}
+
+        {mode === "edit" && <div className="mt-4 flex flex-col gap-3">
+          <Field label="Nom"><input value={name} onChange={e => setName(e.target.value)} className={inputCls} /></Field>
+          <Field label="Téléphone"><input value={phone} onChange={e => setPhone(e.target.value)} className={inputCls} /></Field>
+          <Field label="Email"><input type="email" value={email} onChange={e => setEmail(e.target.value)} className={inputCls} /></Field>
+        </div>}
+
+        {mode === "cancel" && <p className="mt-4 text-sm text-stone-600">
+          {paidDeposit ? <>{b.client_name} a payé un acompte de {fmtEuros(Number(b.deposit_amount))}. Tu le rembourses ?</> : <>{b.client_name} sera prévenue par email.</>}
+        </p>}
+
+        {err && <p className="text-sm text-red-600 mt-3">{err}</p>}
+
+        <div className="flex flex-wrap gap-2 justify-end mt-6">
+          {mode === "view" && <>
+            <Button variant="ghost" className="mr-auto" onClick={() => setMode("edit")}>Coordonnées</Button>
+            {b.status === "cancelled"
+              ? future && <Button variant="primary" disabled={busy} onClick={() => run(() => restore(b, all))}>Réactiver le RDV</Button>
+              : future && b.status === "confirmed" && <><Button variant="danger" onClick={() => setMode("cancel")}>Annuler</Button><Button variant="primary" onClick={() => setMode("move")}>Déplacer</Button></>}
+          </>}
+          {mode === "move" && <><Button onClick={() => setMode("view")}>Retour</Button><Button variant="primary" disabled={busy || !date || !time} onClick={() => run(() => reschedule(b, all, toBookedAt(date, time)))}>Déplacer</Button></>}
+          {mode === "edit" && <><Button onClick={() => setMode("view")}>Retour</Button><Button variant="primary" disabled={busy || !name.trim()} onClick={() => run(() => updateContact(b, name, phone, email))}>Enregistrer</Button></>}
+          {mode === "cancel" && <>
+            <Button onClick={() => setMode("view")}>Garder le RDV</Button>
+            {paidDeposit ? <>
+              <Button variant="danger" disabled={busy} onClick={() => run(() => cancel(b, false))}>Annuler sans rembourser</Button>
+              <Button variant="primary" disabled={busy} onClick={() => run(() => cancel(b, true))}>Annuler et rembourser</Button>
+            </> : <Button variant="danger" disabled={busy} onClick={() => run(() => cancel(b, null))}>Annuler le RDV</Button>}
+          </>}
+        </div>
       </div>
     </div>
   );
