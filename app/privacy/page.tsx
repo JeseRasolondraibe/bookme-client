@@ -20,7 +20,7 @@ export default function PrivacyPage() {
         Politique de confidentialité
       </h1>
       <p style={{ color: "#6e6e73", fontSize: "0.9rem", marginBottom: 40 }}>
-        Dernière mise à jour : 18/11/2026
+        Dernière mise à jour : 01/12/2026
       </p>
 
       <p>
@@ -44,6 +44,33 @@ export default function PrivacyPage() {
           <li style={liStyle}>
             <strong>Données d&apos;utilisation</strong> : informations techniques
             sur la façon dont vous interagissez avec l&apos;Application.
+          </li>
+          <li style={liStyle}>
+            <strong>Agenda (prestataires, uniquement si vous l&apos;activez)</strong> :
+            <ul style={ulStyle}>
+              <li style={liStyle}>
+                <em>Export vers votre calendrier</em> : nous créons un lien
+                privé au format iCal, auquel vous abonnez Google Agenda, le
+                calendrier Apple ou Outlook. Ce lien contient vos rendez-vous
+                (60 derniers jours et à venir) avec les coordonnées de vos
+                client(e)s ; il ne doit pas être partagé. Vous pouvez le
+                remplacer à tout moment depuis l&apos;app, ce qui désactive
+                l&apos;ancien. Nous enregistrons la date du dernier accès de
+                chaque type de calendrier pour vous indiquer qu&apos;il est
+                bien connecté.
+              </li>
+              <li style={liStyle}>
+                <em>Blocage de vos occupations</em> : nous conservons
+                l&apos;adresse secrète iCal de votre agenda personnel, que vous
+                nous fournissez, et la lisons toutes les 15 minutes. Seuls les
+                horaires de début et de fin de vos événements sont enregistrés,
+                pour ne plus proposer ces créneaux à vos client(e)s ; le titre,
+                le lieu et le contenu de vos événements ne sont jamais
+                conservés. Vous pouvez désactiver cette fonction à tout moment
+                dans l&apos;app : l&apos;adresse et les plages enregistrées sont
+                alors effacées.
+              </li>
+            </ul>
           </li>
         </ul>
       </Section>
@@ -125,8 +152,25 @@ export default function PrivacyPage() {
       <Section title="6. Conservation des données">
         <p>
           Nous conservons vos données aussi longtemps que nécessaire pour fournir
-          nos services ou pour répondre à nos obligations légales. Vous pouvez
-          demander la suppression de vos données à tout moment en nous contactant.
+          nos services ou pour répondre à nos obligations légales.
+        </p>
+        <p>
+          <strong>Suppression de votre compte prestataire depuis l&apos;app</strong> :
+          à tout moment, dans <em>Profil › Gestion du compte › Supprimer mon
+          compte</em>. La suppression est immédiate et définitive : elle efface
+          votre profil, vos prestations, votre planning, l&apos;historique de
+          vos réservations, vos photos, vos liens et imports d&apos;agenda, et
+          résilie votre abonnement. Votre lien de réservation cesse de
+          fonctionner. S&apos;il vous reste des rendez-vous à venir, l&apos;app
+          vous demande d&apos;abord de les annuler, afin que vos client(e)s
+          soient prévenu(e)s par email. Les données de paiement déjà traitées
+          restent conservées par Stripe au titre de ses propres obligations
+          légales.
+        </p>
+        <p>
+          Si vous êtes client(e) d&apos;un(e) prestataire, ou si vous ne pouvez
+          pas accéder à l&apos;app, vous pouvez demander la suppression de vos
+          données à tout moment en nous contactant.
         </p>
       </Section>
 
