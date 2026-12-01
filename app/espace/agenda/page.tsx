@@ -46,19 +46,19 @@ export default function AgendaPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold text-stone-900 mr-2">Agenda</h1>
+        <h1 className="font-head text-3xl font-semibold text-stone-900 mr-2">Agenda</h1>
         <div className="flex items-center gap-1">
-          <button onClick={() => move(-1)} className="w-9 h-9 rounded-lg border border-stone-200 bg-white hover:bg-stone-100">‹</button>
-          <button onClick={() => setAnchor(now)} className="px-3 h-9 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-sm">Aujourd&apos;hui</button>
-          <button onClick={() => move(1)} className="w-9 h-9 rounded-lg border border-stone-200 bg-white hover:bg-stone-100">›</button>
+          <button onClick={() => move(-1)} className="w-9 h-9 rounded-lg border border-stone-200 bg-surface hover:bg-stone-100">‹</button>
+          <button onClick={() => setAnchor(now)} className="px-3 h-9 rounded-lg border border-stone-200 bg-surface hover:bg-stone-100 text-sm">Aujourd&apos;hui</button>
+          <button onClick={() => move(1)} className="w-9 h-9 rounded-lg border border-stone-200 bg-surface hover:bg-stone-100">›</button>
         </div>
         <p className="text-stone-700 font-medium capitalize">{title}</p>
         <label className="ml-auto flex items-center gap-2 text-sm text-stone-600">
           <input type="checkbox" checked={showCancelled} onChange={e => setShowCancelled(e.target.checked)} /> Annulés
         </label>
-        <div className="flex bg-white border border-stone-200 rounded-xl p-1">
+        <div className="flex bg-surface border border-stone-200 rounded-xl p-1">
           {(["week", "month"] as const).map(v => (
-            <button key={v} onClick={() => setView(v)} className={`px-3 py-1 rounded-lg text-sm ${view === v ? "bg-accent-600 text-white" : "text-stone-600"}`}>
+            <button key={v} onClick={() => setView(v)} className={`px-3 py-1 rounded-lg text-sm ${view === v ? "bg-accent-600 text-on-accent" : "text-stone-600"}`}>
               {v === "week" ? "Semaine" : "Mois"}
             </button>
           ))}
@@ -85,15 +85,15 @@ function Week({ start, byDay, now, onOpen }: { start: Date; byDay: Map<string, B
   const total = list.filter(b => b.status === "confirmed").reduce((s, b) => s + Number(b.price ?? 0), 0);
 
   return (
-    <div className="bg-white border border-stone-200 rounded-2xl overflow-x-auto">
+    <div className="bg-surface border border-stone-200 rounded-2xl overflow-x-auto">
       <div className="min-w-[800px]">
-        <div className="grid grid-cols-[56px_repeat(7,1fr)] border-b border-stone-200 sticky top-0 bg-white">
+        <div className="grid grid-cols-[56px_repeat(7,1fr)] border-b border-stone-200 sticky top-0 bg-surface">
           <div className="text-[10px] text-stone-400 p-2">{fmtEuros(total)}</div>
           {days.map((d, i) => {
             const k = dayKey(d), n = (byDay.get(k) ?? []).filter(b => b.status === "confirmed").length;
             return <div key={k} className={`p-2 text-center border-l border-stone-100 ${k === today ? "text-accent-700" : "text-stone-700"}`}>
               <p className="text-xs">{DAYS[i]}</p>
-              <p className={`text-lg font-semibold ${k === today ? "bg-accent-600 text-white rounded-full w-8 h-8 mx-auto leading-8" : ""}`}>{d.getUTCDate()}</p>
+              <p className={`text-lg font-semibold ${k === today ? "bg-accent-600 text-on-accent rounded-full w-8 h-8 mx-auto leading-8" : ""}`}>{d.getUTCDate()}</p>
               <p className="text-[10px] text-stone-400">{n ? `${n} RDV` : " "}</p>
             </div>;
           })}
@@ -134,7 +134,7 @@ function Month({ start, byDay, now, onPick }: { start: Date; byDay: Map<string, 
   const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
   const today = dayKey(now);
   return (
-    <div className="bg-white border border-stone-200 rounded-2xl overflow-hidden">
+    <div className="bg-surface border border-stone-200 rounded-2xl overflow-hidden">
       <div className="grid grid-cols-7 border-b border-stone-200 text-xs text-stone-500">
         {DAYS.map(d => <div key={d} className="p-2 text-center">{d}</div>)}
       </div>
@@ -147,7 +147,7 @@ function Month({ start, byDay, now, onPick }: { start: Date; byDay: Map<string, 
           return (
             <button key={k} onClick={() => onPick(d)} className={`min-h-28 border-b border-r border-stone-100 p-2 text-left hover:bg-stone-50 ${out ? "bg-stone-50/60 text-stone-300" : ""}`}>
               <div className="flex justify-between items-center">
-                <span className={`text-sm ${k === today ? "bg-accent-600 text-white rounded-full w-6 h-6 flex items-center justify-center" : "text-stone-700"}`}>{d.getUTCDate()}</span>
+                <span className={`text-sm ${k === today ? "bg-accent-600 text-on-accent rounded-full w-6 h-6 flex items-center justify-center" : "text-stone-700"}`}>{d.getUTCDate()}</span>
                 {ca > 0 && <span className="text-[10px] text-stone-400 tabular-nums">{fmtEuros(ca)}</span>}
               </div>
               <ul className="mt-1 flex flex-col gap-0.5">
@@ -172,12 +172,12 @@ function Detail({ b, onClose }: { b: Booking; onClose: () => void }) {
   const DEP: Record<string, string> = { paid: "payé", refunded: "remboursé", kept: "gardé", pending: "en attente", expired: "expiré" };
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
-      <div className="w-full max-w-sm bg-white rounded-2xl p-6" onClick={e => e.stopPropagation()}>
+      <div className="w-full max-w-sm bg-surface rounded-2xl p-6" onClick={e => e.stopPropagation()}>
         <div className="flex justify-between">
           <p className="text-xs text-stone-500">{STATUS[b.status] ?? b.status}</p>
           <button onClick={onClose} className="text-stone-400 text-xl leading-none">×</button>
         </div>
-        <h2 className="text-lg font-semibold text-stone-900 mt-1">{b.client_name}</h2>
+        <h2 className="font-head text-xl font-semibold text-stone-900 mt-1">{b.client_name}</h2>
         <p className="text-sm text-stone-600 capitalize">{fmtDate(s, { weekday: "long", day: "numeric", month: "long" })} · {fmtTime(s)} · {b.duration_min ?? "?"} min</p>
         <dl className="mt-4 text-sm grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
           <dt className="text-stone-500">Prestation</dt><dd>{b.service_name}</dd>

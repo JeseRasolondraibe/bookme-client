@@ -1,18 +1,29 @@
 "use client";
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Card, useEspace } from "@/components/espace/EspaceShell";
 import { type Client, buildClients, download, fmtDate, fmtEuros, fmtTime, isLapsed, toCsv, wall } from "@/lib/espace/data";
 
 type Filter = "all" | "loyal" | "lapsed" | "new";
 type Sort = "spent" | "visits" | "last" | "name";
 
-export default function ClientesPage() {
+export default function Page() {
+  return <Suspense><ClientesPage /></Suspense>;
+}
+
+function ClientesPage() {
+  const params = useSearchParams();
   const { bookings, now, presta } = useEspace();
   const clients = useMemo(() => buildClients(bookings, now), [bookings, now]);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("spent");
   const [open, setOpen] = useState<Client | null>(null);
+
+  // Liens depuis la recherche ⌘K (?c=) et les conseils (?filtre=relancer).
+  const linked = params.get("c");
+  useEffect(() => { if (params.get("filtre") === "relancer") setFilter("lapsed"); }, [params]);
+  useEffect(() => { if (linked) setOpen(clients.find(x => x.key === linked) ?? null); }, [linked, clients]);
 
   const counts = useMemo(() => ({
     all: clients.length,
@@ -50,29 +61,29 @@ export default function ClientesPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-stone-900">Clientes</h1>
+          <h1 className="font-head text-3xl font-semibold text-stone-900">Clientes</h1>
           <p className="text-sm text-stone-500">Regroupées par email, sinon téléphone. Historique des 24 derniers mois.</p>
         </div>
-        <button onClick={exportCsv} className="text-sm bg-white border border-stone-200 hover:bg-stone-100 rounded-xl px-4 py-2">Exporter la liste (CSV)</button>
+        <button onClick={exportCsv} className="text-sm bg-surface border border-stone-200 hover:bg-stone-100 rounded-xl px-4 py-2">Exporter la liste (CSV)</button>
       </div>
 
       <div className="flex flex-wrap gap-2 items-center">
         {FILTERS.map(f => (
           <button key={f.id} onClick={() => setFilter(f.id)}
-            className={`px-3 py-1.5 rounded-full text-sm border ${filter === f.id ? "bg-accent-600 border-accent-600 text-white" : "bg-white border-stone-200 text-stone-600"}`}>
+            className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${filter === f.id ? "bg-accent-600 border-accent-600 text-on-accent" : "bg-surface border-stone-200 text-stone-600"}`}>
             {f.label} <span className="opacity-70">{counts[f.id]}</span>
           </button>
         ))}
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher un nom, email, téléphone"
-          className="ml-auto w-full sm:w-72 border border-stone-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-accent-500" />
+          className="ml-auto w-full sm:w-72 border border-stone-200 rounded-xl px-3 py-2 text-sm bg-surface focus:outline-none focus:border-accent-500" />
       </div>
       {filter === "lapsed" && (
-        <p className="text-sm text-stone-600 bg-white border border-stone-200 rounded-xl p-3">
+        <p className="text-sm text-stone-600 bg-surface border border-stone-200 rounded-xl p-3">
           Clientes déjà venues, sans RDV prévu, absentes depuis plus de deux fois leur rythme habituel (ou 60 jours). Un petit message peut les faire revenir.
         </p>
       )}
 
-      <div className="bg-white border border-stone-200 rounded-2xl overflow-x-auto">
+      <div className="bg-surface border border-stone-200 rounded-2xl overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-stone-500 border-b border-stone-200">
             <tr>
@@ -89,8 +100,13 @@ export default function ClientesPage() {
             {list.map(c => (
               <tr key={c.key} onClick={() => setOpen(c)} className="border-b border-stone-100 last:border-0 hover:bg-stone-50 cursor-pointer">
                 <td className="px-4 py-3">
-                  <p className="text-stone-900 font-medium">{c.name}</p>
-                  <p className="text-xs text-stone-400 truncate max-w-[16rem]">{c.email ?? c.phone ?? ""}</p>
+                  <div className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-full bg-accent-50 text-accent-700 flex items-center justify-center text-sm font-semibold shrink-0">{c.name.charAt(0).toUpperCase()}</span>
+                    <div className="min-w-0">
+                      <p className="text-stone-900 font-medium">{c.name}</p>
+                      <p className="text-xs text-stone-400 truncate max-w-[16rem]">{c.email ?? c.phone ?? ""}</p>
+                    </div>
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">{c.visits}{c.cancelled > 0 && <span className="text-xs text-stone-400"> (+{c.cancelled} ann.)</span>}</td>
                 <td className="px-4 py-3 text-right tabular-nums font-medium">{fmtEuros(c.spent)}</td>
@@ -119,10 +135,10 @@ function ClientPanel({ c, onClose }: { c: Client; onClose: () => void }) {
   const phone = c.phone?.replace(/\s/g, "");
   return (
     <div className="fixed inset-0 z-30 flex justify-end bg-black/30" onClick={onClose}>
-      <aside className="w-full max-w-md h-full bg-white overflow-y-auto p-6" onClick={e => e.stopPropagation()}>
+      <aside className="w-full max-w-md h-full bg-surface overflow-y-auto p-6" onClick={e => e.stopPropagation()}>
         <div className="flex justify-between items-start">
           <div>
-            <h2 className="text-xl font-semibold text-stone-900">{c.name}</h2>
+            <h2 className="font-head text-2xl font-semibold text-stone-900">{c.name}</h2>
             <p className="text-sm text-stone-500">Cliente depuis {fmtDate(c.first, { month: "long", year: "numeric" })}</p>
           </div>
           <button onClick={onClose} className="text-stone-400 hover:text-stone-800 text-xl leading-none">×</button>

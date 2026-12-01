@@ -45,20 +45,20 @@ export default function ExportsPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-stone-900">Exports compta</h1>
+          <h1 className="font-head text-3xl font-semibold text-stone-900">Exports compta</h1>
           <p className="text-sm text-stone-500">Recettes issues des RDV Book Me Again. Fichiers CSV lisibles dans Excel et Numbers.</p>
         </div>
-        <select value={year} onChange={e => setYear(Number(e.target.value))} className="bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm">
+        <select value={year} onChange={e => setYear(Number(e.target.value))} className="bg-surface border border-stone-200 rounded-xl px-3 py-2 text-sm">
           {(years.length ? years : [now.getUTCFullYear()]).map(y => <option key={y}>{y}</option>)}
         </select>
       </div>
 
       <div className="grid sm:grid-cols-2 gap-3">
-        <button onClick={exportDetail} className="bg-white border border-stone-200 rounded-2xl p-5 text-left hover:border-accent-500">
+        <button onClick={exportDetail} className="bg-surface border border-stone-200 rounded-2xl p-5 text-left hover:border-accent-500">
           <p className="font-semibold text-stone-900">Livre des recettes {year}</p>
           <p className="text-sm text-stone-500 mt-1">Une ligne par RDV honoré (date, cliente, prestation, montant) + acomptes conservés.</p>
         </button>
-        <button onClick={exportMonthly} className="bg-white border border-stone-200 rounded-2xl p-5 text-left hover:border-accent-500">
+        <button onClick={exportMonthly} className="bg-surface border border-stone-200 rounded-2xl p-5 text-left hover:border-accent-500">
           <p className="font-semibold text-stone-900">Synthèse mensuelle {year}</p>
           <p className="text-sm text-stone-500 mt-1">Total par mois, pratique pour tes déclarations URSSAF.</p>
         </button>

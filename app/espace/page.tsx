@@ -1,12 +1,25 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Card, Kpi, useEspace } from "@/components/espace/EspaceShell";
-import { DAYS, PERIODS, type PeriodId, computeStats, fmtEuros, monthlyRevenue, pct, periodRange } from "@/lib/espace/data";
+import Link from "next/link";
+import { DAYS, PERIODS, type PeriodId, computeStats, dayKey, fmtDate, fmtEuros, fmtTime, monthlyRevenue, pct, periodRange, wall } from "@/lib/espace/data";
+import { type Insight, computeInsights } from "@/lib/espace/insights";
+
+const TONE: Record<Insight["tone"], string> = {
+  warning: "bg-amber-50 border-amber-200 text-amber-900",
+  success: "bg-green-50 border-green-200 text-green-900",
+  info: "bg-accent-50 border-accent-400/40 text-stone-900",
+};
+
+function greeting(now: Date) {
+  const h = now.getUTCHours();
+  return h < 5 ? "Bonsoir" : h < 18 ? "Bonjour" : "Bonsoir";
+}
 
 const delta = (cur: number, prev: number) => (prev ? (cur - prev) / prev : null);
 
 export default function StatsPage() {
-  const { bookings, now } = useEspace();
+  const { bookings, now, presta, availabilities } = useEspace();
   const [period, setPeriod] = useState<PeriodId>("month");
   const { cur, prev } = useMemo(() => periodRange(period, now), [period, now]);
   const s = useMemo(() => computeStats(bookings, cur, now), [bookings, cur, now]);
@@ -21,26 +34,34 @@ export default function StatsPage() {
   const hours = Array.from({ length: hTo - hFrom + 1 }, (_, i) => hFrom + i);
 
   const totalClients = s.newClients + s.returningClients;
+  const insights = useMemo(() => computeInsights(bookings, availabilities, now), [bookings, availabilities, now]);
+  const today = bookings.filter(b => b.status !== "cancelled" && dayKey(wall(b)) === dayKey(now));
+  const todayCa = today.filter(b => b.status === "confirmed").reduce((t, b) => t + Number(b.price ?? 0), 0);
+  const next = today.find(b => wall(b) > now);
+  const firstName = (presta.name ?? "").trim().split(/\s+/)[0];
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-stone-900">Statistiques</h1>
-          <p className="text-sm text-stone-500">Comparé à la période précédente de même durée.</p>
+          <p className="text-sm text-stone-500 capitalize">{fmtDate(now, { weekday: "long", day: "numeric", month: "long" })}</p>
+          <h1 className="font-head text-3xl sm:text-4xl font-semibold text-stone-900 mt-1">{greeting(now)}{firstName ? ` ${firstName}` : ""}</h1>
+          <p className="text-stone-500 mt-1">
+            {today.length ? `${today.length} rendez-vous aujourd'hui${next ? `, prochain à ${fmtTime(wall(next))}` : ""}.` : "Pas de rendez-vous aujourd'hui."}
+          </p>
         </div>
-        <div className="flex flex-wrap gap-1 bg-white border border-stone-200 rounded-xl p-1">
+        <div className="flex flex-wrap gap-1 bg-surface border border-stone-200 rounded-full p-1">
           {PERIODS.map(x => (
             <button key={x.id} onClick={() => setPeriod(x.id)}
-              className={`px-3 py-1.5 rounded-lg text-sm ${period === x.id ? "bg-accent-600 text-white" : "text-stone-600 hover:bg-stone-100"}`}>
+              className={`px-3.5 py-1.5 rounded-full text-sm transition-colors ${period === x.id ? "bg-accent-600 text-on-accent" : "text-stone-600 hover:bg-stone-100"}`}>
               {x.label}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi label="CA réalisé" value={fmtEuros(s.revenueDone)} delta={delta(s.revenueDone, p.revenueDone)} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <Kpi hero label="CA réalisé" value={fmtEuros(s.revenueDone)} delta={delta(s.revenueDone, p.revenueDone)} />
         <Kpi label="CA à venir (réservé)" value={fmtEuros(s.revenueUpcoming)} sub={`${s.countUpcoming} RDV`} />
         <Kpi label="RDV honorés" value={String(s.countDone)} delta={delta(s.countDone, p.countDone)} />
         <Kpi label="Panier moyen" value={fmtEuros(s.avgTicket)} delta={delta(s.avgTicket, p.avgTicket)} />
@@ -50,12 +71,25 @@ export default function StatsPage() {
         <Kpi label="Acomptes encaissés" value={fmtEuros(s.depositsPaid + s.depositsKept)} sub={s.depositsKept ? `dont ${fmtEuros(s.depositsKept)} gardés` : undefined} />
       </div>
 
+      <div className="grid xl:grid-cols-[1fr_340px] gap-6 items-start">
+      <div className="flex flex-col gap-6 min-w-0">
+      {insights.length > 0 && (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {insights.map(i => (
+            <div key={i.id} className={`border rounded-2xl p-4 ${TONE[i.tone]}`}>
+              <p className="font-semibold text-sm">{i.title}</p>
+              <p className="text-sm mt-1 opacity-80 leading-relaxed">{i.body}</p>
+              {i.href && <Link href={i.href} className="inline-block text-sm font-medium underline underline-offset-2 mt-2">{i.cta} →</Link>}
+            </div>
+          ))}
+        </div>
+      )}
       <Card title="Chiffre d'affaires sur 12 mois">
         <div className="flex items-end gap-2 h-48">
           {months.map(m => (
             <div key={m.key} className="flex-1 flex flex-col items-center gap-1 h-full justify-end group">
               <span className="text-[10px] text-stone-500 opacity-0 group-hover:opacity-100 tabular-nums whitespace-nowrap">{fmtEuros(m.done + m.upcoming)}</span>
-              <div className="w-full flex flex-col justify-end rounded-md overflow-hidden" style={{ height: `${((m.done + m.upcoming) / maxMonth) * 100}%` }}>
+              <div className="w-full flex flex-col justify-end rounded-t-lg overflow-hidden" style={{ height: `${((m.done + m.upcoming) / maxMonth) * 100}%` }}>
                 <div className="bg-accent-400" style={{ height: `${(m.upcoming / Math.max(1, m.done + m.upcoming)) * 100}%` }} />
                 <div className="bg-accent-600 flex-1" />
               </div>
@@ -68,6 +102,33 @@ export default function StatsPage() {
           <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-accent-400" />Réservé, à venir</span>
         </div>
       </Card>
+      </div>
+
+      <Card className="xl:sticky xl:top-8">
+        <div className="flex justify-between items-baseline mb-3">
+          <h2 className="font-head text-base font-semibold text-stone-900">Aujourd&apos;hui</h2>
+          {todayCa > 0 && <span className="text-sm text-stone-500 tabular-nums">{fmtEuros(todayCa)}</span>}
+        </div>
+        {today.length === 0 ? <p className="text-sm text-stone-400 py-6 text-center">Journée libre.</p> : (
+          <ul className="flex flex-col">
+            {today.map(b => {
+              const past = wall(b) <= now;
+              return (
+                <li key={b.id} className={`flex gap-3 py-3 border-b border-stone-100 last:border-0 ${past ? "opacity-50" : ""}`}>
+                  <span className="text-sm font-semibold tabular-nums text-accent-700 w-12 shrink-0">{fmtTime(wall(b))}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-stone-900 truncate">{b.client_name}</p>
+                    <p className="text-xs text-stone-500 truncate">{b.service_name}{b.status === "pending" ? " · acompte en attente" : ""}</p>
+                  </div>
+                  {b.price != null && <span className="text-sm text-stone-500 tabular-nums">{fmtEuros(Number(b.price))}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <Link href="/espace/agenda" className="block text-center text-sm text-accent-600 font-medium mt-3">Voir la semaine →</Link>
+      </Card>
+      </div>
 
       <div className="grid lg:grid-cols-2 gap-6">
         <Card title="Prestations les plus rentables">
