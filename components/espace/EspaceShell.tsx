@@ -1,0 +1,300 @@
+"use client";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase-browser";
+import { BOOKING_COLUMNS, type Booking, buildClients, parisNow } from "@/lib/espace/data";
+import type { Availability } from "@/lib/espace/insights";
+import { fontsHref, themeOf, themeStyle } from "@/lib/themes";
+
+type Presta = { id: string; name: string | null; slug: string; is_active: boolean; trial_ends_at: string | null; avatar_url: string | null; theme: string | null };
+type Ctx = { presta: Presta; bookings: Booking[]; availabilities: Availability[]; now: Date; reload: () => void };
+
+const EspaceContext = createContext<Ctx | null>(null);
+export function useEspace() {
+  const c = useContext(EspaceContext);
+  if (!c) throw new Error("useEspace hors de EspaceShell");
+  return c;
+}
+
+const NAV = [
+  { href: "/espace", label: "Accueil", icon: "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10" },
+  { href: "/espace/agenda", label: "Agenda", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" },
+  { href: "/espace/clientes", label: "Clientes", icon: "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 11a3 3 0 100-6M22 21a6 6 0 00-5-5.9" },
+  { href: "/espace/exports", label: "Exports compta", icon: "M12 3v12M7 10l5 5 5-5M4 19h16" },
+];
+
+function Icon({ d, className = "w-[18px] h-[18px]" }: { d: string; className?: string }) {
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+}
+
+const input = "w-full border border-stone-200 rounded-xl px-4 py-3 text-sm text-stone-900 placeholder:text-stone-300 focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-400 bg-white";
+const primary = "w-full bg-accent-600 hover:bg-accent-700 disabled:bg-stone-200 disabled:text-stone-400 text-white font-medium py-3.5 rounded-xl shadow-sm transition-all";
+
+// Historique chargé : 24 mois en arrière (comparaisons annuelles) et 12 mois à venir.
+const HISTORY_MONTHS = 24;
+const FUTURE_MONTHS = 12;
+
+export default function EspaceShell({ children }: { children: React.ReactNode }) {
+  const supabase = useMemo(() => createClient(), []);
+  const pathname = usePathname();
+  const [session, setSession] = useState<Session | null>(null);
+  const [ready, setReady] = useState(false);
+  const [presta, setPresta] = useState<Presta | null | undefined>(undefined);
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [availabilities, setAvailabilities] = useState<Availability[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => sub.subscription.unsubscribe();
+  }, [supabase]);
+
+  useEffect(() => {
+    if (!session) { setPresta(undefined); setBookings(null); return; }
+    supabase.from("prestas").select("id, name, slug, is_active, trial_ends_at, avatar_url, theme").eq("id", session.user.id).maybeSingle()
+      .then(({ data }) => setPresta((data as Presta | null) ?? null));
+  }, [session, supabase]);
+
+  useEffect(() => {
+    if (!presta) return;
+    const now = parisNow();
+    const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - HISTORY_MONTHS, 1)).toISOString();
+    const to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + FUTURE_MONTHS + 1, 1)).toISOString();
+    supabase.from("availabilities").select("day_of_week, start_time, end_time").eq("presta_id", presta.id)
+      .then(({ data }) => setAvailabilities((data as Availability[] | null) ?? []));
+    (async () => {
+      // Pagination : PostgREST plafonne une réponse à 1000 lignes.
+      const all: Booking[] = [];
+      for (let page = 0; page < 50; page++) {
+        const { data, error } = await supabase.from("bookings").select(BOOKING_COLUMNS)
+          .eq("presta_id", presta.id).gte("booked_at", from).lt("booked_at", to)
+          .order("booked_at").range(page * 1000, page * 1000 + 999);
+        if (error) { setLoadError("Impossible de charger tes rendez-vous. Recharge la page."); return; }
+        all.push(...(data as Booking[]));
+        if (!data || data.length < 1000) break;
+      }
+      setLoadError("");
+      setBookings(all);
+    })();
+  }, [presta, supabase, tick]);
+
+  const reload = useCallback(() => setTick(t => t + 1), []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearchOpen(o => !o); }
+      if (e.key === "Escape") setSearchOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  if (!ready) return <Center><p className="text-sm text-stone-400">Chargement…</p></Center>;
+  if (!session) return <Center><Login supabase={supabase} /></Center>;
+  if (presta === undefined) return <Center><p className="text-sm text-stone-400">Chargement…</p></Center>;
+  if (presta === null) return <Center><p className="text-sm text-stone-500 text-center">Aucun profil Book Me Again n&apos;est associé à ce compte. Termine ton inscription dans l&apos;app.</p></Center>;
+
+  const expired = !presta.is_active && (!presta.trial_ends_at || new Date(presta.trial_ends_at).getTime() <= Date.now());
+  const theme = themeOf(presta.theme);
+  const fonts = fontsHref(theme);
+  // Barre latérale : couleur de l'ambiance assombrie (thèmes clairs) ou surface (thèmes sombres).
+  const sideBg = theme.dark ? theme.surface : `color-mix(in srgb, ${theme.accent} 72%, #0b0b12)`;
+  const initial = (presta.name ?? "?").trim().charAt(0).toUpperCase();
+
+  const navLink = (n: (typeof NAV)[number], compact = false) => {
+    const active = n.href === "/espace" ? pathname === "/espace" : pathname.startsWith(n.href);
+    return (
+      <Link key={n.href} href={n.href}
+        className={`flex items-center gap-3 rounded-xl transition-colors ${compact ? "px-3 py-2 text-sm whitespace-nowrap" : "px-3 py-2.5"} ${active ? "bg-white/15 text-white font-medium" : "text-white/70 hover:text-white hover:bg-white/10"}`}>
+        <Icon d={n.icon} />{n.label}
+      </Link>
+    );
+  };
+
+  return (
+    <div style={themeStyle(theme)} className="min-h-screen bg-stone-50 lg:grid lg:grid-cols-[248px_1fr]">
+      {fonts && <link rel="stylesheet" href={fonts} />}
+
+      <aside style={{ background: sideBg }} className="hidden lg:flex flex-col sticky top-0 h-screen p-5 text-white">
+        <Link href="/espace" className="font-head text-xl font-semibold px-2 mb-8">Book Me Again</Link>
+        <button onClick={() => setSearchOpen(true)} className="flex items-center gap-2 text-sm text-white/60 bg-white/10 hover:bg-white/15 rounded-xl px-3 py-2 mb-5">
+          <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4" className="w-4 h-4" />
+          Rechercher
+          <kbd className="ml-auto text-[11px] text-white/50 font-sans">⌘K</kbd>
+        </button>
+        <nav className="flex flex-col gap-1">{NAV.map(n => navLink(n))}</nav>
+        <div className="mt-auto flex flex-col gap-3">
+          <a href={`/${presta.slug}`} target="_blank" className="text-sm text-white/70 hover:text-white px-3">Voir ma page ↗</a>
+          <div className="flex items-center gap-3 bg-white/10 rounded-xl p-2.5">
+            {presta.avatar_url
+              ? <img src={presta.avatar_url} alt="" className="w-9 h-9 rounded-full object-cover" />
+              : <div className="w-9 h-9 rounded-full bg-white/25 flex items-center justify-center font-semibold">{initial}</div>}
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium truncate">{presta.name}</p>
+              <button onClick={() => supabase.auth.signOut()} className="text-xs text-white/60 hover:text-white">Se déconnecter</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div className="min-w-0">
+        <header style={{ background: sideBg }} className="lg:hidden sticky top-0 z-20 text-white">
+          <div className="flex items-center justify-between px-4 h-14">
+            <Link href="/espace" className="font-head font-semibold">Book Me Again</Link>
+            <button onClick={() => setSearchOpen(true)} aria-label="Rechercher" className="p-2"><Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4" /></button>
+          </div>
+          <nav className="flex gap-1 overflow-x-auto px-3 pb-2">{NAV.map(n => navLink(n, true))}</nav>
+        </header>
+
+        {expired && (
+          <div className="bg-amber-50 border-b border-amber-200 text-amber-800 text-sm px-6 py-2.5">
+            Ta période gratuite est terminée : ta page de réservation est suspendue. <Link href="/abonnement" className="underline font-medium">Activer mon abonnement</Link>
+          </div>
+        )}
+
+        <main className="max-w-[1180px] mx-auto px-4 sm:px-8 py-6 sm:py-10">
+          {loadError ? <p className="text-sm text-red-600">{loadError}</p>
+            : !bookings ? <Skeleton />
+            : <EspaceContext.Provider value={{ presta, bookings, availabilities, now: parisNow(), reload }}>{children}</EspaceContext.Provider>}
+        </main>
+      </div>
+
+      {searchOpen && bookings && <Search bookings={bookings} onClose={() => setSearchOpen(false)} />}
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div className="animate-pulse flex flex-col gap-6">
+      <div className="h-8 w-72 bg-stone-100 rounded-lg" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[0, 1, 2, 3].map(i => <div key={i} className="h-28 bg-surface border border-stone-200 rounded-2xl" />)}</div>
+      <div className="h-72 bg-surface border border-stone-200 rounded-2xl" />
+    </div>
+  );
+}
+
+function Search({ bookings, onClose }: { bookings: Booking[]; onClose: () => void }) {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState(0);
+  const clients = useMemo(() => buildClients(bookings, parisNow()), [bookings]);
+  const needle = q.trim().toLowerCase();
+  const results = (needle ? clients.filter(c => [c.name, c.email, c.phone].some(v => v?.toLowerCase().includes(needle))) : [...clients].sort((a, b) => (b.last?.getTime() ?? 0) - (a.last?.getTime() ?? 0))).slice(0, 8);
+  const go = (key: string) => { onClose(); router.push(`/espace/clientes?c=${encodeURIComponent(key)}`); };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center pt-[12vh] px-4" onClick={onClose}>
+      <div className="w-full max-w-lg bg-surface rounded-2xl shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
+        <input autoFocus value={q} onChange={e => { setQ(e.target.value); setSel(0); }}
+          onKeyDown={e => {
+            if (e.key === "ArrowDown") { e.preventDefault(); setSel(s => Math.min(s + 1, results.length - 1)); }
+            if (e.key === "ArrowUp") { e.preventDefault(); setSel(s => Math.max(s - 1, 0)); }
+            if (e.key === "Enter" && results[sel]) go(results[sel].key);
+          }}
+          placeholder="Nom, email ou téléphone d'une cliente" className="w-full px-5 py-4 text-base bg-transparent border-b border-stone-200 focus:outline-none text-stone-900 placeholder:text-stone-400" />
+        <ul className="max-h-80 overflow-y-auto p-2">
+          {!needle && <li className="px-3 py-1.5 text-xs text-stone-400">Vues récemment</li>}
+          {results.length === 0 && <li className="px-3 py-6 text-center text-sm text-stone-400">Aucune cliente trouvée.</li>}
+          {results.map((c, i) => (
+            <li key={c.key}>
+              <button onMouseEnter={() => setSel(i)} onClick={() => go(c.key)}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left ${i === sel ? "bg-accent-50" : ""}`}>
+                <span className="w-8 h-8 rounded-full bg-accent-50 text-accent-700 flex items-center justify-center text-sm font-semibold shrink-0">{c.name.charAt(0).toUpperCase()}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm text-stone-900 truncate">{c.name}</span>
+                  <span className="block text-xs text-stone-400 truncate">{c.email ?? c.phone ?? ""}</span>
+                </span>
+                <span className="text-xs text-stone-400 shrink-0">{c.visits} visite{c.visits > 1 ? "s" : ""}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function Center({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="flex-1 min-h-screen bg-stone-50 flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md bg-white border border-stone-200 rounded-2xl p-6 sm:p-8 shadow-sm">
+        <p className="text-2xl font-bold text-accent-600 text-center">Book Me Again</p>
+        <h1 className="text-lg font-semibold text-stone-900 text-center mt-1 mb-6">Mon espace</h1>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+function Login({ supabase }: { supabase: ReturnType<typeof createClient> }) {
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function sendCode() {
+    setBusy(true); setError("");
+    const { error: err } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false } });
+    setBusy(false);
+    if (err && !/signups not allowed|user not found/i.test(err.message)) { setError(err.message); return; }
+    setStep("code");
+  }
+  async function verifyCode() {
+    setBusy(true); setError("");
+    const { error: err } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: "email" });
+    setBusy(false);
+    if (err) setError("Code incorrect ou expiré. Vérifie le dernier email reçu.");
+  }
+
+  return step === "email" ? (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-stone-600 text-center">Connecte-toi avec l&apos;email de ton compte : on t&apos;envoie un code.</p>
+      <input type="email" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === "Enter" && email.includes("@") && sendCode()} placeholder="ton@email.com" className={input} autoFocus />
+      <button onClick={sendCode} disabled={busy || !email.includes("@")} className={primary}>{busy ? "Envoi…" : "Recevoir un code"}</button>
+      {error && <p className="text-sm text-red-600 text-center">{error}</p>}
+    </div>
+  ) : (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-stone-600 text-center">Si un compte existe pour <strong>{email.trim()}</strong>, tu vas recevoir un code par email.</p>
+      <input inputMode="numeric" autoComplete="one-time-code" value={code}
+        onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))}
+        onKeyDown={e => e.key === "Enter" && code.length >= 6 && verifyCode()}
+        placeholder="Code" className={`${input} text-center text-2xl font-bold tracking-[0.4em]`} autoFocus />
+      <button onClick={verifyCode} disabled={busy || code.length < 6} className={primary}>{busy ? "Vérification…" : "Valider"}</button>
+      <button onClick={() => { setStep("email"); setCode(""); }} className="text-sm text-accent-600">Changer d&apos;email</button>
+      {error && <p className="text-sm text-red-600 text-center">{error}</p>}
+    </div>
+  );
+}
+
+// ── Petits composants partagés ───────────────────────────
+export function Card({ title, children, className = "" }: { title?: string; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={`bg-surface border border-stone-200 rounded-2xl p-5 sm:p-6 ${className}`}>
+      {title && <h2 className="font-head text-base font-semibold text-stone-900 mb-4">{title}</h2>}
+      {children}
+    </section>
+  );
+}
+
+export function Kpi({ label, value, sub, delta, hero }: { label: string; value: string; sub?: string; delta?: number | null; hero?: boolean }) {
+  return (
+    <div className={`rounded-2xl p-4 sm:p-5 ${hero ? "bg-accent-600 text-on-accent" : "bg-surface border border-stone-200"}`}>
+      <p className={`text-xs ${hero ? "opacity-80" : "text-stone-500"}`}>{label}</p>
+      <p className={`font-head text-2xl sm:text-[28px] font-semibold mt-1.5 tabular-nums ${hero ? "" : "text-stone-900"}`}>{value}</p>
+      <div className="flex items-center gap-2 mt-1 text-xs">
+        {delta !== undefined && delta !== null && Number.isFinite(delta) && (
+          <span className={`rounded-full px-1.5 py-0.5 font-medium ${hero ? "bg-white/20" : delta >= 0 ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>{delta >= 0 ? "+" : "−"}{Math.abs(Math.round(delta * 100))} %</span>
+        )}
+        {sub && <span className={hero ? "opacity-80" : "text-stone-400"}>{sub}</span>}
+      </div>
+    </div>
+  );
+}
