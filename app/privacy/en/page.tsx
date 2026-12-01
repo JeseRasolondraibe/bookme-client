@@ -20,7 +20,7 @@ export default function PrivacyPageEN() {
         Privacy Policy
       </h1>
       <p style={{ color: "#6e6e73", fontSize: "0.9rem", marginBottom: 40 }}>
-        Last updated: November 18, 2026
+        Last updated: December 1, 2026
       </p>
 
       <p>
@@ -42,6 +42,29 @@ export default function PrivacyPageEN() {
           <li style={liStyle}>
             <strong>Usage data</strong>: technical information about how you
             interact with the App.
+          </li>
+          <li style={liStyle}>
+            <strong>Calendar (service providers, only if you turn it on)</strong>:
+            <ul style={ulStyle}>
+              <li style={liStyle}>
+                <em>Export to your calendar</em>: we create a private iCal link
+                that you subscribe to in Google Calendar, Apple Calendar or
+                Outlook. This link contains your bookings (the last 60 days and
+                upcoming ones) with your clients&apos; contact details; do not
+                share it. You can replace it at any time from the app, which
+                disables the old one. We record when each type of calendar last
+                fetched it, to show you that it is connected.
+              </li>
+              <li style={liStyle}>
+                <em>Blocking your busy times</em>: we store the secret iCal
+                address of your personal calendar, which you give us, and read it
+                every 15 minutes. Only the start and end times of your events are
+                saved, so that those slots are no longer offered to your clients;
+                the title, location and content of your events are never stored.
+                You can turn this off at any time in the app: the address and the
+                saved time slots are then deleted.
+              </li>
+            </ul>
           </li>
         </ul>
       </Section>
@@ -96,8 +119,22 @@ export default function PrivacyPageEN() {
       <Section title="6. Data retention">
         <p>
           We retain your data for as long as necessary to provide our services or
-          to meet our legal obligations. You may request the deletion of your data
-          at any time by contacting us.
+          to meet our legal obligations.
+        </p>
+        <p>
+          <strong>Deleting your service provider account in the app</strong>: at
+          any time, under <em>Profil › Gestion du compte › Supprimer mon
+          compte</em> (Profile › Account management › Delete my account).
+          Deletion is immediate and permanent: it erases your profile, services,
+          schedule, booking history, photos, calendar links and imports, and
+          cancels your subscription. Your booking link stops working. If you
+          still have upcoming bookings, the app first asks you to cancel them so
+          that your clients are notified by email. Payment data already
+          processed is kept by Stripe under its own legal obligations.
+        </p>
+        <p>
+          If you are a client of a service provider, or cannot access the app,
+          you may request the deletion of your data at any time by contacting us.
         </p>
       </Section>
 
