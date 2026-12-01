@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase-browser";
 import { BOOKING_COLUMNS, type Booking, buildClients, parisNow } from "@/lib/espace/data";
 import type { Availability } from "@/lib/espace/insights";
 import { fontsHref, themeOf, themeStyle } from "@/lib/themes";
+import { slugify } from "@/lib/slug";
 
 type Presta = { id: string; name: string | null; slug: string; is_active: boolean; trial_ends_at: string | null; avatar_url: string | null; theme: string | null };
 type Ctx = { presta: Presta; bookings: Booking[]; availabilities: Availability[]; now: Date; reload: () => void };
@@ -22,7 +23,10 @@ const NAV = [
   { href: "/espace", label: "Accueil", icon: "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10" },
   { href: "/espace/agenda", label: "Agenda", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" },
   { href: "/espace/clientes", label: "Clientes", icon: "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 11a3 3 0 100-6M22 21a6 6 0 00-5-5.9" },
+  { href: "/espace/prestations", label: "Prestations", icon: "M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" },
+  { href: "/espace/disponibilites", label: "Disponibilités", icon: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2" },
   { href: "/espace/exports", label: "Exports compta", icon: "M12 3v12M7 10l5 5 5-5M4 19h16" },
+  { href: "/espace/reglages", label: "Réglages", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" },
 ];
 
 function Icon({ d, className = "w-[18px] h-[18px]" }: { d: string; className?: string }) {
@@ -58,7 +62,7 @@ export default function EspaceShell({ children }: { children: React.ReactNode })
     if (!session) { setPresta(undefined); setBookings(null); return; }
     supabase.from("prestas").select("id, name, slug, is_active, trial_ends_at, avatar_url, theme").eq("id", session.user.id).maybeSingle()
       .then(({ data }) => setPresta((data as Presta | null) ?? null));
-  }, [session, supabase]);
+  }, [session, supabase, tick]);
 
   useEffect(() => {
     if (!presta) return;
@@ -97,7 +101,7 @@ export default function EspaceShell({ children }: { children: React.ReactNode })
   if (!ready) return <Center><p className="text-sm text-stone-400">Chargement…</p></Center>;
   if (!session) return <Center><Login supabase={supabase} /></Center>;
   if (presta === undefined) return <Center><p className="text-sm text-stone-400">Chargement…</p></Center>;
-  if (presta === null) return <Center><p className="text-sm text-stone-500 text-center">Aucun profil Book Me Again n&apos;est associé à ce compte. Termine ton inscription dans l&apos;app.</p></Center>;
+  if (presta === null) return <Center title="Ton espace"><Onboarding supabase={supabase} userId={session.user.id} email={session.user.email ?? null} onDone={() => setTick(t => t + 1)} /></Center>;
 
   const expired = !presta.is_active && (!presta.trial_ends_at || new Date(presta.trial_ends_at).getTime() <= Date.now());
   const theme = themeOf(presta.theme);
@@ -220,12 +224,12 @@ function Search({ bookings, onClose }: { bookings: Booking[]; onClose: () => voi
   );
 }
 
-function Center({ children }: { children: React.ReactNode }) {
+function Center({ children, title = "Mon espace" }: { children: React.ReactNode; title?: string }) {
   return (
     <main className="flex-1 min-h-screen bg-stone-50 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md bg-white border border-stone-200 rounded-2xl p-6 sm:p-8 shadow-sm">
         <p className="text-2xl font-bold text-accent-600 text-center">Book Me Again</p>
-        <h1 className="text-lg font-semibold text-stone-900 text-center mt-1 mb-6">Mon espace</h1>
+        <h1 className="text-lg font-semibold text-stone-900 text-center mt-1 mb-6">{title}</h1>
         {children}
       </div>
     </main>
@@ -233,17 +237,26 @@ function Center({ children }: { children: React.ReactNode }) {
 }
 
 function Login({ supabase }: { supabase: ReturnType<typeof createClient> }) {
+  const [mode, setMode] = useState<"login" | "signup">(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("inscription") ? "signup" : "login");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
+  const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const signup = mode === "signup";
 
   async function sendCode() {
     setBusy(true); setError("");
-    const { error: err } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false } });
+    // Connexion : shouldCreateUser false (on ne révèle pas qui est inscrit).
+    // Inscription : le compte Auth est créé au premier code validé.
+    const { error: err } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: signup } });
     setBusy(false);
-    if (err && !/signups not allowed|user not found/i.test(err.message)) { setError(err.message); return; }
+    if (err && !/signups not allowed|user not found/i.test(err.message)) {
+      setError(/rate limit|security purposes/i.test(err.message) ? "Trop de demandes. Attends une minute avant de redemander un code." : err.message);
+      return;
+    }
     setStep("code");
   }
   async function verifyCode() {
@@ -253,16 +266,11 @@ function Login({ supabase }: { supabase: ReturnType<typeof createClient> }) {
     if (err) setError("Code incorrect ou expiré. Vérifie le dernier email reçu.");
   }
 
-  return step === "email" ? (
+  if (step === "code") return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-stone-600 text-center">Connecte-toi avec l&apos;email de ton compte : on t&apos;envoie un code.</p>
-      <input type="email" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === "Enter" && email.includes("@") && sendCode()} placeholder="ton@email.com" className={input} autoFocus />
-      <button onClick={sendCode} disabled={busy || !email.includes("@")} className={primary}>{busy ? "Envoi…" : "Recevoir un code"}</button>
-      {error && <p className="text-sm text-red-600 text-center">{error}</p>}
-    </div>
-  ) : (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-stone-600 text-center">Si un compte existe pour <strong>{email.trim()}</strong>, tu vas recevoir un code par email.</p>
+      <p className="text-sm text-stone-600 text-center">
+        {signup ? <>On vient d&apos;envoyer un code à <strong>{email.trim()}</strong>.</> : <>Si un compte existe pour <strong>{email.trim()}</strong>, tu vas recevoir un code par email.</>}
+      </p>
       <input inputMode="numeric" autoComplete="one-time-code" value={code}
         onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))}
         onKeyDown={e => e.key === "Enter" && code.length >= 6 && verifyCode()}
@@ -270,6 +278,73 @@ function Login({ supabase }: { supabase: ReturnType<typeof createClient> }) {
       <button onClick={verifyCode} disabled={busy || code.length < 6} className={primary}>{busy ? "Vérification…" : "Valider"}</button>
       <button onClick={() => { setStep("email"); setCode(""); }} className="text-sm text-accent-600">Changer d&apos;email</button>
       {error && <p className="text-sm text-red-600 text-center">{error}</p>}
+    </div>
+  );
+
+  const canSend = email.includes("@") && (!signup || agree);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 bg-stone-100 rounded-xl p-1 text-sm">
+        {(["login", "signup"] as const).map(m => (
+          <button key={m} onClick={() => { setMode(m); setError(""); }}
+            className={`py-2 rounded-lg ${mode === m ? "bg-white shadow-sm font-medium text-stone-900" : "text-stone-500"}`}>
+            {m === "login" ? "Se connecter" : "Créer mon compte"}
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-stone-600 text-center">
+        {signup ? "14 jours gratuits, sans carte bancaire. On t'envoie un code pour vérifier ton email." : "Entre l'email de ton compte : on t'envoie un code."}
+      </p>
+      <input type="email" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === "Enter" && canSend && sendCode()} placeholder="ton@email.com" className={input} autoFocus />
+      {signup && (
+        <label className="flex gap-2 text-xs text-stone-500 items-start">
+          <input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} className="mt-0.5" />
+          <span>J&apos;accepte la <a href="/privacy" target="_blank" className="underline">politique de confidentialité</a>.</span>
+        </label>
+      )}
+      <button onClick={sendCode} disabled={busy || !canSend} className={primary}>{busy ? "Envoi…" : "Recevoir un code"}</button>
+      {error && <p className="text-sm text-red-600 text-center">{error}</p>}
+    </div>
+  );
+}
+
+// Fin d'inscription : même logique que ensurePrestaProfile + onboarding de l'app.
+// is_active / trial_ends_at sont fixés par la base (essai de 14 jours).
+function Onboarding({ supabase, userId, email, onDone }: { supabase: ReturnType<typeof createClient>; userId: string; email: string | null; onDone: () => void }) {
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const valid = name.trim().length > 1 && slug.length > 1;
+
+  async function submit() {
+    setBusy(true); setError("");
+    const { data: available } = await supabase.rpc("slug_available", { p_slug: slug });
+    if (available === false) { setError("Ce lien est déjà pris. Essaie une variante."); setBusy(false); return; }
+    const { error: err } = await supabase.from("prestas").insert({ id: userId, slug, name: name.trim(), email });
+    setBusy(false);
+    if (err) { setError(err.code === "23505" ? "Ce lien est déjà pris. Essaie une variante." : "Impossible de créer ton espace. Réessaie dans un instant."); return; }
+    onDone();
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-stone-600 text-center">Dernière étape : comment s&apos;appelle ton activité ?</p>
+      <div>
+        <label className="text-xs font-medium text-stone-500">Nom du salon ou de l&apos;activité</label>
+        <input value={name} onChange={e => { setName(e.target.value); if (!slugTouched) setSlug(slugify(e.target.value)); }} placeholder="Sophie Beauté" className={`${input} mt-1`} autoFocus />
+      </div>
+      <div>
+        <label className="text-xs font-medium text-stone-500">Ton lien de réservation</label>
+        <div className="flex items-center border border-stone-200 rounded-xl bg-white mt-1 focus-within:border-accent-500">
+          <span className="pl-4 text-sm text-stone-400">bookmeagain.com/</span>
+          <input value={slug} onChange={e => { setSlugTouched(true); setSlug(slugify(e.target.value)); }} placeholder="sophie-beaute" className="flex-1 py-3 pr-4 text-sm text-accent-700 bg-transparent focus:outline-none" />
+        </div>
+      </div>
+      <button onClick={submit} disabled={busy || !valid} className={primary}>{busy ? "Création…" : "Créer mon espace"}</button>
+      {error && <p className="text-sm text-red-600 text-center">{error}</p>}
+      <p className="text-xs text-stone-400 text-center">Tu pourras tout modifier ensuite dans Réglages.</p>
     </div>
   );
 }

@@ -10,10 +10,11 @@ export default async function StripeRetour({ searchParams }: { searchParams: Pro
         <h1 className="text-xl font-semibold text-stone-900">{done ? "C'est noté !" : "Lien expiré"}</h1>
         <p className="text-sm text-stone-600 mt-3">
           {done
-            ? "Revenez dans l'app Book Me Again : l'état de votre compte Stripe s'y met à jour. Stripe peut demander quelques minutes pour vérifier vos informations."
-            : "Le lien d'inscription Stripe a expiré. Revenez dans l'app Book Me Again et appuyez à nouveau sur « Connecter Stripe »."}
+            ? "Revenez dans l'app ou sur votre espace web : l'état de votre compte Stripe s'y met à jour. Stripe peut demander quelques minutes pour vérifier vos informations."
+            : "Le lien d'inscription Stripe a expiré. Revenez dans l'app ou sur votre espace web et cliquez à nouveau sur « Connecter Stripe »."}
         </p>
         <a href="bookmeios://deposits" className="mt-6 inline-block w-full bg-stone-900 text-white font-medium py-3.5 rounded-xl">Ouvrir l&apos;app</a>
+        <a href="/espace/reglages" className="mt-3 inline-block w-full border border-stone-200 text-stone-700 font-medium py-3.5 rounded-xl">Retour à mon espace web</a>
       </div>
     </main>
   );
