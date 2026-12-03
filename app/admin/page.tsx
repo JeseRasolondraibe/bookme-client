@@ -77,7 +77,11 @@ export default function AdminPage() {
         <aside className="lg:w-80 shrink-0 border-b lg:border-b-0 lg:border-r border-stone-200 bg-surface p-4 flex flex-col gap-3 lg:h-screen lg:sticky lg:top-0">
           <div>
             <h1 className="font-head text-lg font-semibold">Book Me Again <span className="text-stone-400 font-normal">· Admin</span></h1>
-            <p className="text-[11px] text-stone-400">Connecté : {session.user.email}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] text-stone-400 truncate">Connecté : {session.user.email}</p>
+              <button onClick={async () => { await supabase.auth.signOut(); location.href = "/"; }}
+                className="text-[11px] font-medium text-stone-500 hover:text-red-600 whitespace-nowrap">Se déconnecter</button>
+            </div>
           </div>
           <input value={q} onChange={e => setQ(e.target.value)} className={inputCls} autoFocus
             placeholder="🔍  Nom, lien, email, téléphone…" />
