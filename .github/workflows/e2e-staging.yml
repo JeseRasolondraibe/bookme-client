@@ -18,7 +18,7 @@ jobs:
   playwright:
     if: >-
       github.event_name != 'deployment_status' ||
-      (github.event.deployment_status.state == 'success' && github.event.deployment.ref == 'staging')
+      (github.event.deployment_status.state == 'success' && github.event.deployment.environment != 'Production')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -33,7 +33,7 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: npx playwright test
         env:
-          BASE_URL: ${{ github.event.deployment_status.target_url || 'https://bookme-client-git-staging-jeserasolondraibes-projects.vercel.app' }}
+          BASE_URL: https://bookme-client-git-staging-jeserasolondraibes-projects.vercel.app
           STAGING_SERVICE_KEY: ${{ secrets.STAGING_SERVICE_KEY }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
       - uses: actions/upload-artifact@v4

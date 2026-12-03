@@ -78,7 +78,7 @@ export default function DisposPage() {
     setModeAsk(null);
     const { error } = await sb().from("prestas").update({ planning_mode: to }).eq("id", presta.id);
     if (error) return setError(error.message);
-    setMode(to);
+    setMode(to); setTab("week");
   }
   async function closeDow(i: number) {
     setCloseAsk(null);

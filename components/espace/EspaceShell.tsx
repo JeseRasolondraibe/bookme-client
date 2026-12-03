@@ -254,7 +254,7 @@ function Login({ supabase }: { supabase: ReturnType<typeof createClient> }) {
     const { error: err } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: signup } });
     setBusy(false);
     if (err && !/signups not allowed|user not found/i.test(err.message)) {
-      setError(/rate limit|security purposes/i.test(err.message) ? "Trop de demandes. Attends une minute avant de redemander un code." : err.message);
+      setError(/rate limit|security purposes/i.test(err.message) ? "Trop de demandes de code. Réessaie dans quelques minutes." : err.message);
       return;
     }
     setStep("code");

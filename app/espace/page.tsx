@@ -44,7 +44,7 @@ export default function StatsPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-stone-500 capitalize">{fmtDate(now, { weekday: "long", day: "numeric", month: "long" })}</p>
+          <p className="text-sm text-stone-500 first-letter:uppercase">{fmtDate(now, { weekday: "long", day: "numeric", month: "long" })}</p>
           <h1 className="font-head text-3xl sm:text-4xl font-semibold text-stone-900 mt-1">{greeting(now)}{firstName ? ` ${firstName}` : ""}</h1>
           <p className="text-stone-500 mt-1">
             {today.length ? `${today.length} rendez-vous aujourd'hui${next ? `, prochain à ${fmtTime(wall(next))}` : ""}.` : "Pas de rendez-vous aujourd'hui."}

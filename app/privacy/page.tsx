@@ -210,8 +210,8 @@ export default function PrivacyPage() {
         <p>
           Pour toute question concernant cette politique de confidentialité,
           contactez-nous à :{" "}
-          <a href="mailto:jeserasolondraibe@gmail.com" style={{ color: "#0066cc" }}>
-            jeserasolondraibe@gmail.com
+          <a href="mailto:contact@bookmeagain.com" style={{ color: "#0066cc" }}>
+            contact@bookmeagain.com
           </a>
           .
         </p>

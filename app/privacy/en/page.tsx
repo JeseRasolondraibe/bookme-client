@@ -171,8 +171,8 @@ export default function PrivacyPageEN() {
       <Section title="11. Contact">
         <p>
           For any questions regarding this privacy policy, contact us at:{" "}
-          <a href="mailto:jeserasolondraibe@gmail.com" style={{ color: "#0066cc" }}>
-            jeserasolondraibe@gmail.com
+          <a href="mailto:contact@bookmeagain.com" style={{ color: "#0066cc" }}>
+            contact@bookmeagain.com
           </a>
           .
         </p>

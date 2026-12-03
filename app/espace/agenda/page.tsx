@@ -56,7 +56,7 @@ export default function AgendaPage() {
           <button onClick={() => setAnchor(now)} className="px-3 h-9 rounded-lg border border-stone-200 bg-surface hover:bg-stone-100 text-sm">Aujourd&apos;hui</button>
           <button onClick={() => move(1)} className="w-9 h-9 rounded-lg border border-stone-200 bg-surface hover:bg-stone-100">›</button>
         </div>
-        <p className="text-stone-700 font-medium capitalize">{title}</p>
+        <p className="text-stone-700 font-medium first-letter:uppercase">{title}</p>
         <label className="ml-auto flex items-center gap-2 text-sm text-stone-600">
           <input type="checkbox" checked={showCancelled} onChange={e => setShowCancelled(e.target.checked)} /> Annulés
         </label>
@@ -233,7 +233,7 @@ function Detail({ b, all, now, onClose, onChanged }: { b: Booking; all: Booking[
           <button onClick={onClose} aria-label="Fermer" className="text-stone-400 text-xl leading-none">×</button>
         </div>
         <h2 className="font-head text-xl font-semibold text-stone-900 mt-2">{b.client_name}</h2>
-        <p className="text-sm text-stone-600 capitalize">{fmtDate(s, { weekday: "long", day: "numeric", month: "long" })} · {fmtTime(s)} · {b.duration_min ?? "?"} min</p>
+        <p className="text-sm text-stone-600 first-letter:uppercase">{fmtDate(s, { weekday: "long", day: "numeric", month: "long" })} · {fmtTime(s)} · {b.duration_min ?? "?"} min</p>
 
         {mode === "view" && <dl className="mt-4 text-sm grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
           <dt className="text-stone-500">Prestation</dt><dd>{b.service_name}</dd>

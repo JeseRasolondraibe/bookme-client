@@ -73,7 +73,7 @@ export default function ExportsPage() {
           <tbody>
             {months.map(m => (
               <tr key={m.label} className="border-t border-stone-100">
-                <td className="py-2 capitalize">{m.label}</td>
+                <td className="py-2 first-letter:uppercase">{m.label}</td>
                 <td className="text-right tabular-nums">{m.count || "—"}</td>
                 <td className="text-right tabular-nums">{m.ca ? fmtEuros(m.ca) : "—"}</td>
                 <td className="text-right tabular-nums">{m.dep ? fmtEuros(m.dep) : "—"}</td>
