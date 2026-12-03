@@ -86,7 +86,7 @@ export default function PrestaView({ d, api, reload }: { d: Detail; api: Api; re
   const extendTrial = (days: number) => {
     const base = Math.max(Date.now(), p.trial_ends_at ? new Date(String(p.trial_ends_at)).getTime() : 0);
     const to = new Date(base + days * 86400000);
-    setConfirm({ title: `Prolonger l'essai de ${days} jours ?`, body: `Nouvelle fin d'essai : ${realDay(to.toISOString())}.`, run: () => patch("prestas", p.id, { trial_ends_at: to.toISOString() }, "Essai prolongé") });
+    setConfirm({ title: `Êtes-vous sûr de vouloir prolonger l'essai de ${days} jours ?`, body: `Nouvelle fin d'essai : ${realDay(to.toISOString())}.`, run: () => patch("prestas", p.id, { trial_ends_at: to.toISOString() }, "Essai prolongé") });
   };
 
   // Heure murale « maintenant » (même convention que booked_at).
@@ -103,9 +103,9 @@ export default function PrestaView({ d, api, reload }: { d: Detail; api: Api; re
   if (!d.services.length) issues.push({ tone: "red", text: "Aucune prestation : rien n'est réservable." });
   else if (!activeSvcs.length) issues.push({ tone: "red", text: "Toutes ses prestations sont masquées : rien n'est réservable." });
   if (sessionMode && !d.sessions.length) issues.push({ tone: "red", text: "Mode Séances actif mais aucune séance posée : aucun créneau n'apparaît.",
-    fix: d.availabilities.length ? { label: "Repasser en mode Horaires", run: () => patch("prestas", p.id, { planning_mode: "hours" }, "Mode Horaires activé") } : undefined });
+    fix: d.availabilities.length ? { label: "Repasser en mode Horaires", run: async () => setConfirm({ title: "Êtes-vous sûr de vouloir repasser en mode Horaires ?", body: "Ses client(e)s réserveront dans ses horaires d'ouverture. Ses séances sont conservées.", run: () => patch("prestas", p.id, { planning_mode: "hours" }, "Mode Horaires activé") }) } : undefined });
   if (!sessionMode && !d.availabilities.length) issues.push({ tone: "red", text: "Mode Horaires actif mais aucun horaire : aucun créneau n'apparaît.",
-    fix: d.sessions.length ? { label: "Passer en mode Séances", run: () => patch("prestas", p.id, { planning_mode: "sessions" }, "Mode Séances activé") } : undefined });
+    fix: d.sessions.length ? { label: "Passer en mode Séances", run: async () => setConfirm({ title: "Êtes-vous sûr de vouloir passer en mode Séances ?", body: "Ses client(e)s réserveront uniquement sur les séances posées. Ses horaires sont conservés.", run: () => patch("prestas", p.id, { planning_mode: "sessions" }, "Mode Séances activé") }) } : undefined });
   if (sessionMode) {
     const orphan = d.sessions.filter(se => se.service_id && !d.services.some(x => x.id === se.service_id && x.is_active));
     if (orphan.length) issues.push({ tone: "amber", text: `${orphan.length} séance(s) liée(s) à une prestation masquée ou supprimée : elles ne proposent rien.` });
@@ -188,7 +188,7 @@ export default function PrestaView({ d, api, reload }: { d: Detail; api: Api; re
               <Button onClick={() => extendTrial(14)}>Prolonger l&apos;essai de 14 jours</Button>
               <Button onClick={() => extendTrial(30)}>… de 30 jours</Button>
               <Button onClick={() => setConfirm({
-                title: sessionMode ? "Repasser en mode Horaires ?" : "Passer en mode Séances ?",
+                title: sessionMode ? "Êtes-vous sûr de vouloir repasser en mode Horaires ?" : "Êtes-vous sûr de vouloir passer en mode Séances ?",
                 body: sessionMode ? "Ses client(e)s réserveront dans ses horaires d'ouverture. Ses séances sont conservées." : "Ses client(e)s réserveront uniquement sur les séances posées. Ses horaires sont conservés.",
                 run: () => patch("prestas", p.id, { planning_mode: sessionMode ? "hours" : "sessions" }, "Mode changé"),
               })}>{sessionMode ? "Passer en mode Horaires" : "Passer en mode Séances"}</Button>
@@ -252,7 +252,7 @@ export default function PrestaView({ d, api, reload }: { d: Detail; api: Api; re
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-stone-500">Visible</span>
-                    <Toggle checked={!!sv.is_active} label="Visible" onChange={v => patch("services", sv.id, { is_active: v }, v ? "Prestation réaffichée" : "Prestation masquée")} />
+                    <Toggle checked={!!sv.is_active} label="Visible" onChange={v => setConfirm({ title: v ? `Êtes-vous sûr de vouloir réafficher « ${s(sv.name)} » ?` : `Êtes-vous sûr de vouloir masquer « ${s(sv.name)} » ?`, body: v ? "Ses client(e)s pourront de nouveau la réserver." : "Ses client(e)s ne pourront plus la réserver. Les RDV déjà pris ne changent pas.", run: () => patch("services", sv.id, { is_active: v }, v ? "Prestation réaffichée" : "Prestation masquée") })} />
                     {editBtn("services", sv, s(sv.name))}
                   </div>
                 </div>
@@ -348,14 +348,14 @@ export default function PrestaView({ d, api, reload }: { d: Detail; api: Api; re
 
       {edit && <EditDrawer {...edit} services={d.services} fields={d.editable[edit.table] ?? []} api={api} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); flash("Enregistré"); reload(); }} />}
       {del && (
-        <Confirm title="Supprimer ?" onClose={() => setDel(null)} body={<>Supprimer {del.label} ? Ce sera noté dans le journal, mais c&apos;est définitif.</>}
+        <Confirm title="Êtes-vous sûr de vouloir supprimer ?" onClose={() => setDel(null)} body={<>Supprimer {del.label} ? Ce sera noté dans le journal, mais c&apos;est définitif.</>}
           actions={<><Button onClick={() => setDel(null)}>Annuler</Button><Button variant="danger" onClick={async () => {
             try { await api({ action: "delete", table: del.table, id: del.row.id }); setDel(null); flash("Supprimé"); reload(); } catch (e) { flash(`Erreur : ${(e as Error).message}`); }
           }}>Supprimer</Button></>} />
       )}
       {confirm && (
         <Confirm title={confirm.title} onClose={() => setConfirm(null)} body={confirm.body}
-          actions={<><Button onClick={() => setConfirm(null)}>Annuler</Button><Button variant="primary" onClick={async () => { const c = confirm; setConfirm(null); await c.run(); }}>Confirmer</Button></>} />
+          actions={<><Button onClick={() => setConfirm(null)}>Annuler</Button><Button variant="primary" onClick={async () => { const c = confirm; setConfirm(null); await c.run(); }}>Oui, confirmer</Button></>} />
       )}
       {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-stone-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg">{toast}</div>}
     </div>
@@ -444,7 +444,9 @@ function EditDrawer({ table, row, title, warn, fields, services, api, onClose, o
   const [vals, setVals] = useState<Record<string, unknown>>(() => Object.fromEntries(fields.map(f => [f.col, initial(f)])));
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
+  const [review, setReview] = useState(false);
   const changed = fields.filter(f => initial(f) !== vals[f.col]);
+  const show = (f: FieldDef, v: unknown) => f.kind === "bool" ? (v ? "Oui" : "Non") : f.col === "service_id" ? (v ? s(services.find(x => x.id === v)?.name ?? v) : "Toutes les prestations") : f.kind === "enum" ? label(f.col, v) : (v === "" ? "vide" : s(v));
   const set = (col: string, v: unknown) => setVals(x => ({ ...x, [col]: v }));
 
   async function save() {
@@ -452,11 +454,11 @@ function EditDrawer({ table, row, title, warn, fields, services, api, onClose, o
     for (const f of changed) { let v = vals[f.col]; if (f.kind === "datetime" && v) v = new Date(String(v)).toISOString(); patch[f.col] = v; }
     setSaving(true);
     try { await api({ action: "update", table, id: row.id, patch }); onSaved(); }
-    catch (e) { setErr((e as Error).message); }
+    catch (e) { setErr((e as Error).message); setReview(false); }
     finally { setSaving(false); }
   }
 
-  return (
+  return (<>
     <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
       <aside className="w-full max-w-md h-full bg-surface flex flex-col shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200">
@@ -491,9 +493,21 @@ function EditDrawer({ table, row, title, warn, fields, services, api, onClose, o
         </div>
         <div className="px-6 py-4 border-t border-stone-200 flex gap-2 justify-end">
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" disabled={!changed.length || saving} onClick={save}>{saving ? "Enregistrement…" : changed.length ? `Enregistrer (${changed.length})` : "Aucun changement"}</Button>
+          <Button variant="primary" disabled={!changed.length || saving} onClick={() => setReview(true)}>{changed.length ? `Enregistrer (${changed.length})` : "Aucun changement"}</Button>
         </div>
       </aside>
     </div>
-  );
+    {review && (
+      <Confirm title="Êtes-vous sûr de vouloir enregistrer ?" onClose={() => !saving && setReview(false)}
+        body={<>
+          <p className="mb-2">{title} :</p>
+          <ul className="flex flex-col gap-1 mb-2">
+            {changed.map(f => <li key={f.col}><b>{f.label}</b> : <span className="line-through text-stone-400">{show(f, initial(f))}</span> → <b>{show(f, vals[f.col])}</b></li>)}
+          </ul>
+          {warn && <p className="text-amber-800">{warn}</p>}
+          <p className="text-xs text-stone-400 mt-2">La modification est immédiate, notée dans le journal, et t&apos;envoie un email d&apos;alerte.</p>
+        </>}
+        actions={<><Button disabled={saving} onClick={() => setReview(false)}>Revenir</Button><Button variant="primary" disabled={saving} onClick={save}>{saving ? "Enregistrement…" : "Oui, enregistrer"}</Button></>} />
+    )}
+  </>);
 }
