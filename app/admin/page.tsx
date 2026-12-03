@@ -1,7 +1,6 @@
 "use client";
 // Admin de dépannage : rechercher une presta, tout voir, corriger un réglage pour elle.
 // Les droits sont vérifiés côté serveur (app/api/admin) ; cette page n'est qu'un affichage.
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase-browser";
@@ -33,7 +32,7 @@ function access(p: Row) {
 export default function AdminPage() {
   const supabase = useMemo(() => createClient(), []);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [denied, setDenied] = useState(false);
+  const [mfa, setMfa] = useState<"unknown" | "needed" | "ok">("unknown");
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Row[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -54,7 +53,8 @@ export default function AdminPage() {
       body: JSON.stringify(payload),
     });
     const j = await r.json().catch(() => ({ error: "Réponse illisible" }));
-    if (r.status === 403) setDenied(true);
+    if (r.status === 401 && j.needMfa) setMfa("needed");
+    if (r.status === 404) { location.reload(); throw new Error("Session expirée"); }
     if (!r.ok) throw new Error(j.error ?? "Erreur");
     return j;
   }, [supabase]);
@@ -71,25 +71,23 @@ export default function AdminPage() {
     finally { setBusy(false); }
   }, [api]);
 
-  useEffect(() => { if (session) search(""); }, [session, search]);
   useEffect(() => {
     if (!session) return;
+    api({ action: "ping" }).then(() => setMfa("ok")).catch(() => {});
+  }, [session, api]);
+  useEffect(() => { if (mfa === "ok") search(""); }, [mfa, search]);
+  useEffect(() => {
+    if (mfa !== "ok") return;
     const t = setTimeout(() => search(q), 300);
     return () => clearTimeout(t);
-  }, [q, session, search]);
+  }, [q, mfa, search]);
 
   const style = themeStyle(themeOf(null));
 
   if (session === undefined) return <main style={style} className="min-h-screen grid place-items-center text-sm text-stone-400">Chargement…</main>;
-  if (!session || denied) return (
-    <main style={style} className="min-h-screen grid place-items-center p-6">
-      <div className="max-w-sm text-center">
-        <h1 className="font-head text-2xl font-semibold text-stone-900">Admin</h1>
-        <p className="text-sm text-stone-500 mt-2">{denied ? "Ce compte n'a pas accès à l'admin." : "Connecte-toi d'abord avec ton compte admin, puis reviens ici."}</p>
-        <Link href="/espace" className="inline-block mt-5 text-sm font-medium text-accent-700 underline">Se connecter via l&apos;espace</Link>
-      </div>
-    </main>
-  );
+  if (!session) return <main style={style} className="min-h-screen grid place-items-center text-sm text-stone-400">Session expirée, recharge la page.</main>;
+  if (mfa === "unknown") return <main style={style} className="min-h-screen grid place-items-center text-sm text-stone-400">Vérification…</main>;
+  if (mfa === "needed") return <main style={style} className="min-h-screen grid place-items-center p-6"><MfaGate supabase={supabase} onDone={() => setMfa("ok")} /></main>;
 
   return (
     <main style={style} className="min-h-screen bg-stone-50 text-stone-900">
@@ -375,6 +373,56 @@ function EditDrawer({ table, row, title, warn, fields, api, onClose, onSaved }: 
           <Button variant="primary" disabled={!changed.length || saving} onClick={save}>{saving ? "…" : `Enregistrer${changed.length ? ` (${changed.length})` : ""}`}</Button>
         </div>
       </aside>
+    </div>
+  );
+}
+
+/** Double authentification : enregistrement de l'app (1re fois) puis code à chaque connexion. */
+function MfaGate({ supabase, onDone }: { supabase: ReturnType<typeof createClient>; onDone: () => void }) {
+  const [factorId, setFactorId] = useState<string | null>(null);
+  const [qr, setQr] = useState<{ svg: string; secret: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const { data, error } = await supabase.auth.mfa.listFactors();
+      if (error) return setErr(error.message);
+      const verified = data.totp.find(f => f.status === "verified");
+      if (verified) return setFactorId(verified.id);
+      // Nettoie un enregistrement commencé mais jamais terminé.
+      for (const f of data.all.filter(f => f.factor_type === "totp" && f.status !== "verified")) await supabase.auth.mfa.unenroll({ factorId: f.id });
+      const en = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Admin Book Me Again" });
+      if (en.error) return setErr(en.error.message);
+      setFactorId(en.data.id); setQr({ svg: en.data.totp.qr_code, secret: en.data.totp.secret });
+    })();
+  }, [supabase]);
+
+  async function verify() {
+    if (!factorId) return;
+    setBusy(true); setErr("");
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
+    setBusy(false);
+    if (error) return setErr("Code incorrect ou expiré.");
+    onDone();
+  }
+
+  return (
+    <div className="w-full max-w-sm bg-surface border border-stone-200 rounded-2xl p-6 flex flex-col gap-4">
+      <h1 className="font-head text-xl font-semibold">Double authentification</h1>
+      {qr ? (
+        <>
+          <p className="text-sm text-stone-600">Scanne ce QR code avec ton app d&apos;authentification (Google Authenticator, 1Password…), puis saisis le code affiché.</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={qr.svg} alt="QR code" className="w-48 h-48 mx-auto bg-white p-2 rounded-xl" />
+          <p className="text-[11px] text-stone-400 break-all text-center">Clé manuelle : {qr.secret}</p>
+        </>
+      ) : factorId ? <p className="text-sm text-stone-600">Saisis le code de ton app d&apos;authentification.</p> : <p className="text-sm text-stone-400">Chargement…</p>}
+      <input value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} onKeyDown={e => e.key === "Enter" && code.length === 6 && verify()}
+        inputMode="numeric" autoComplete="one-time-code" placeholder="123456" className={`${inputCls} text-center tracking-[0.4em] text-lg`} autoFocus />
+      {err && <p className="text-sm text-red-700">{err}</p>}
+      <Button variant="primary" disabled={code.length !== 6 || busy || !factorId} onClick={verify}>{busy ? "…" : "Valider"}</Button>
     </div>
   );
 }

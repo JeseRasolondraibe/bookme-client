@@ -1,5 +1,5 @@
 // API de l'admin de dépannage. Accès : session Supabase dont l'email figure dans ADMIN_EMAILS.
-import { audit, cleanPatch, DELETABLE, EDITABLE, requireAdmin, service } from "@/lib/admin/server";
+import { alertAdmin, audit, checkAdmin, cleanPatch, DELETABLE, EDITABLE, service } from "@/lib/admin/server";
 
 export const dynamic = "force-dynamic";
 
@@ -9,8 +9,11 @@ const json = (body: unknown, status = 200) =>
 const PRESTA_LIST = "id, slug, name, email, phone, city, is_active, trial_ends_at, subscription_status, planning_mode, created_at";
 
 export async function POST(req: Request) {
-  const admin = await requireAdmin(req);
-  if (!admin) return json({ error: "Accès refusé" }, 403);
+  const check = await checkAdmin(req);
+  // Pas admin : 404, comme si la route n'existait pas.
+  if (!check.ok && !check.needMfa) return new Response("Not found", { status: 404 });
+  if (!check.ok) return json({ error: "Double authentification requise", needMfa: true }, 401);
+  const admin = check.email;
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Requête invalide" }, 400); }
   const db = service();
@@ -18,6 +21,8 @@ export async function POST(req: Request) {
   try {
     switch (body.action) {
       // Recherche : nom, lien, email, téléphone de la presta, ou email/téléphone d'une de ses clientes.
+      case "ping": return json({ ok: true });
+
       case "search": {
         const q = String(body.q ?? "").trim().replace(/[%,()*]/g, " ").trim();
         if (q.length < 2) {
@@ -89,6 +94,7 @@ export async function POST(req: Request) {
         if (error) throw error;
         const old = Object.fromEntries(Object.keys(patch).map(k => [k, before.data[k]]));
         await audit(admin, "update", table, id, prestaId, old, patch);
+        await alertAdmin(admin, `modification ${table} (${(before.data.slug ?? before.data.name ?? id) as string})`, { presta_id: prestaId, avant: old, après: patch });
         return json({ row: data });
       }
 
@@ -100,6 +106,7 @@ export async function POST(req: Request) {
         const { error } = await db.from(table).delete().eq("id", id);
         if (error) throw error;
         await audit(admin, "delete", table, id, before.data.presta_id ?? null, before.data, null);
+        await alertAdmin(admin, `suppression ${table}`, before.data);
         return json({ ok: true });
       }
 

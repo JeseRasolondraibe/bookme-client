@@ -16,14 +16,50 @@ function admins(): string[] {
   return (process.env.ADMIN_EMAILS ?? "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
 }
 
-/** Vérifie le jeton de session envoyé par le navigateur. Renvoie l'email admin ou null. */
-export async function requireAdmin(req: Request): Promise<string | null> {
+export function isAdminEmail(email: string | null | undefined): boolean {
+  return !!email && admins().includes(email.toLowerCase());
+}
+
+/** Niveau d'authentification inscrit dans le JWT (aal1 = mot de passe/code email, aal2 = + double authentification). */
+function aalOf(token: string): string | null {
+  try { return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).aal ?? null; } catch { return null; }
+}
+
+export type AdminCheck = { ok: true; email: string } | { ok: false; needMfa: boolean };
+
+/**
+ * Vérifie le jeton envoyé par le navigateur : email confirmé, dans ADMIN_EMAILS,
+ * ET double authentification validée (aal2). getUser valide la signature côté Supabase
+ * avant qu'on lise le claim aal.
+ */
+export async function checkAdmin(req: Request): Promise<AdminCheck> {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token) return null;
+  if (!token) return { ok: false, needMfa: false };
   const { data, error } = await service().auth.getUser(token);
   const email = data.user?.email?.toLowerCase();
-  if (error || !email || !data.user?.email_confirmed_at) return null;
-  return admins().includes(email) ? email : null;
+  if (error || !email || !data.user?.email_confirmed_at || !isAdminEmail(email)) return { ok: false, needMfa: false };
+  if (aalOf(token) !== "aal2") return { ok: false, needMfa: true };
+  return { ok: true, email };
+}
+
+/** Email d'alerte à chaque modification (Resend). N'empêche jamais l'action. */
+export async function alertAdmin(admin: string, summary: string, details: unknown) {
+  const key = process.env.RESEND_API_KEY;
+  const to = process.env.ADMIN_ALERT_EMAIL || admins()[0];
+  if (!key || !to) return;
+  const esc = (x: string) => x.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!));
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        from: "Book Me Again <noreply@bookmeagain.com>", to: [to],
+        subject: `[Admin] ${summary}`,
+        html: `<p><b>${esc(admin)}</b> — ${esc(summary)}</p><pre style="font-size:12px">${esc(JSON.stringify(details, null, 2))}</pre><p style="color:#888">${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}. Si ce n'est pas toi : change ton mot de passe, réinitialise la double authentification et la clé service_role.</p>`,
+      }),
+    });
+    if (!r.ok) console.error("admin alert", r.status, await r.text());
+  } catch (e) { console.error("admin alert", e); }
 }
 
 type Kind = "text" | "int" | "num" | "bool" | "time" | "date" | "datetime" | "enum";
