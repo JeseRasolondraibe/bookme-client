@@ -1,55 +1,90 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import HomePhone from "@/components/HomePhone";
 
-// Page d'accueil de bookmeagain.com (remplace la page de démarrage Next.js).
-// Cible : une presta qui arrive depuis le lien « Créez votre page » en bas
-// d'une page de réservation. Sobre, en ambiance Épuré (globals.css).
+// Page d'accueil de bookmeagain.com — piste A (06/12/2026) :
+// tout tient dans un écran sur ordinateur, peu de texte, un téléphone qui montre
+// la page de réservation, le prix discret sous le bouton.
 
 export const metadata: Metadata = {
-  title: "Book Me Again – Votre page de réservation en ligne",
-  description: "La page de réservation des prestataires indépendant(e)s : vos client(e)s réservent en ligne, vous gérez tout depuis l'app. 13,99 € par mois, 14 jours d'essai.",
+  title: "Book Me Again – La réservation en ligne des prestataires indépendant(e)s",
+  description:
+    "Votre page de réservation, des acomptes sans commission, des rappels automatiques et une compta prête pour l'URSSAF. 2 mois offerts, puis 13,99 € par mois.",
 };
 
-const POINTS = [
-  { title: "Votre lien de réservation", text: "Une page à votre image, à partager sur Instagram, TikTok ou WhatsApp. Vos client(e)s réservent sans créer de compte." },
-  { title: "Votre planning, vos règles", text: "Horaires, pauses, congés, plusieurs lieux, séances : les créneaux proposés suivent votre organisation." },
-  { title: "Moins d'oublis", text: "Confirmation immédiate et rappel la veille par email. Votre adresse exacte n'est communiquée qu'aux client(e)s qui réservent." },
+const SIGNUP = "/espace?inscription";
+const INK = "#1C1A2E";
+const BRAND = "#534AB7";
+
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={BRAND}
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-none">
+      {children}
+    </svg>
+  );
+}
+
+const POINTS: { label: string; icon: ReactNode }[] = [
+  { label: "Acomptes, 0 % de commission", icon: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></> },
+  { label: "Rappels automatiques", icon: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></> },
+  { label: "Synchro Google & iPhone", icon: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></> },
+  { label: "Compta prête pour l'URSSAF", icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></> },
 ];
 
 export default function Home() {
   return (
-    <main className="flex-1 bg-stone-50 px-5 py-14 sm:py-20">
-      <div className="max-w-3xl mx-auto">
-        <p className="text-sm font-semibold text-accent-600">Book Me Again</p>
-        <h1 className="font-head mt-3 text-4xl sm:text-5xl font-bold tracking-tight text-stone-900 leading-tight">
-          Vos client(e)s réservent en ligne.<br />Vous gardez la main.
-        </h1>
-        <p className="mt-5 text-lg text-stone-600 max-w-2xl">
-          L&apos;app des prestataires indépendant(e)s (ongles, coiffure, soins, massage) pour recevoir
-          des réservations 24h/24 sans gérer les messages un par un.
-        </p>
+    <main className="min-h-screen lg:h-screen lg:min-h-[760px] flex flex-col bg-[#F6F4FB] px-5 py-6 sm:px-10 lg:px-20 lg:py-10"
+      style={{ color: INK, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+      <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-3">
-          {POINTS.map(p => (
-            <section key={p.title} className="bg-surface border border-stone-200 rounded-2xl p-5">
-              <h2 className="text-base font-semibold text-stone-900">{p.title}</h2>
-              <p className="mt-2 text-sm text-stone-600 leading-relaxed">{p.text}</p>
-            </section>
-          ))}
-        </div>
+      <header className="flex items-center justify-between gap-4">
+        <span className="text-xl sm:text-2xl font-bold" style={{ fontFamily: "Fraunces, serif" }}>Book Me Again</span>
+        <nav className="flex items-center gap-4 sm:gap-7 text-sm sm:text-[15px] font-medium">
+          <a href="/espace" className="text-[#4A4760] hover:text-[#1C1A2E]">Se connecter</a>
+          <a href={SIGNUP} className="hidden sm:inline-block rounded-full px-[18px] py-2.5 font-semibold text-white" style={{ background: INK }}>
+            Créer ma page
+          </a>
+        </nav>
+      </header>
 
-        <section className="mt-10 bg-surface border border-stone-200 rounded-2xl p-6 sm:flex sm:items-center sm:justify-between gap-6">
-          <div>
-            <p className="font-head text-2xl font-bold text-stone-900">13,99 € <span className="text-base font-medium text-stone-500">par mois</span></p>
-            <p className="mt-1 text-sm text-stone-600">14 jours d&apos;essai gratuit, sans engagement.</p>
+      <div className="flex-1 flex flex-col lg:flex-row items-center gap-12 lg:gap-20 py-10 lg:py-0">
+        <div className="flex-1 flex flex-col gap-7">
+          <span className="self-start rounded-full bg-[#E9E6FB] px-3.5 py-2 text-sm font-semibold text-[#3D3590]">
+            Pour les prestataires indépendant(e)s beauté &amp; bien-être
+          </span>
+          <h1 className="m-0 text-[44px] sm:text-6xl xl:text-[72px] leading-[1.02] tracking-tight font-bold" style={{ fontFamily: "Fraunces, serif" }}>
+            Vos client(e)s réservent.<br />Vous, vous travaillez.
+          </h1>
+          <ul className="grid sm:grid-cols-2 gap-3.5 max-w-[560px]">
+            {POINTS.map(p => (
+              <li key={p.label} className="flex items-center gap-3 rounded-2xl bg-white px-[18px] py-4 font-semibold">
+                <Icon>{p.icon}</Icon>
+                {p.label}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-5">
+            <a href={SIGNUP} className="rounded-2xl px-7 py-[18px] text-[17px] font-bold text-white hover:opacity-90" style={{ background: BRAND }}>
+              Profiter de 2 mois offerts
+            </a>
+            <p className="text-sm text-[#6B6880]">
+              <b style={{ color: INK }}>2 mois offerts</b>, puis 13,99 €/mois<br />
+              TVA non applicable · sans engagement
+            </p>
           </div>
-          <p className="mt-4 sm:mt-0 text-sm font-semibold text-stone-700">Bientôt disponible sur l&apos;App Store</p>
-        </section>
-
-        <footer className="mt-12 text-xs text-stone-500 flex gap-4">
-          <a href="/privacy" className="hover:text-stone-700">Confidentialité</a>
-          <a href="/abonnement" className="hover:text-stone-700">Mon abonnement</a>
-        </footer>
+        </div>
+        <div className="flex-none flex justify-center lg:w-[420px]">
+          <HomePhone />
+        </div>
       </div>
+
+      <footer className="flex flex-wrap gap-4 text-xs text-[#6B6880]">
+        <span>© {new Date().getFullYear()} Book Me Again</span>
+        <a href="/privacy" className="hover:text-[#1C1A2E]">Confidentialité</a>
+        <a href="/abonnement" className="hover:text-[#1C1A2E]">Mon abonnement</a>
+      </footer>
     </main>
   );
 }

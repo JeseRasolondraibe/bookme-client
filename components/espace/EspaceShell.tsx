@@ -293,7 +293,7 @@ function Login({ supabase }: { supabase: ReturnType<typeof createClient> }) {
         ))}
       </div>
       <p className="text-sm text-stone-600 text-center">
-        {signup ? "14 jours gratuits, sans carte bancaire. On t'envoie un code pour vérifier ton email." : "Entre l'email de ton compte : on t'envoie un code."}
+        {signup ? "2 mois offerts, sans carte bancaire. On t'envoie un code pour vérifier ton email." : "Entre l'email de ton compte : on t'envoie un code."}
       </p>
       <input type="email" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === "Enter" && canSend && sendCode()} placeholder="ton@email.com" className={input} autoFocus />
       {signup && (
@@ -309,7 +309,7 @@ function Login({ supabase }: { supabase: ReturnType<typeof createClient> }) {
 }
 
 // Fin d'inscription : même logique que ensurePrestaProfile + onboarding de l'app.
-// is_active / trial_ends_at sont fixés par la base (essai de 14 jours).
+// is_active / trial_ends_at sont fixés par la base (essai de 2 mois).
 function Onboarding({ supabase, userId, email, onDone }: { supabase: ReturnType<typeof createClient>; userId: string; email: string | null; onDone: () => void }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
