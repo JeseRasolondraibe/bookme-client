@@ -314,14 +314,21 @@ function Onboarding({ supabase, userId, email, onDone }: { supabase: ReturnType<
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const valid = name.trim().length > 1 && slug.length > 1;
+  const pwOk = password.length === 0 || password.length >= 8;
+  const valid = name.trim().length > 1 && slug.length > 1 && pwOk;
 
   async function submit() {
     setBusy(true); setError("");
     const { data: available } = await supabase.rpc("slug_available", { p_slug: slug });
     if (available === false) { setError("Ce lien est déjà pris. Essaie une variante."); setBusy(false); return; }
+    // Mot de passe facultatif : sert à se connecter dans l'app mobile (le code par email marche aussi).
+    if (password) {
+      const { error: pwErr } = await supabase.auth.updateUser({ password });
+      if (pwErr) { setError(/weak|short|least/i.test(pwErr.message) ? "Mot de passe trop faible : 8 caractères minimum." : "Impossible d'enregistrer le mot de passe. Réessaie."); setBusy(false); return; }
+    }
     const { error: err } = await supabase.from("prestas").insert({ id: userId, slug, name: name.trim(), email });
     setBusy(false);
     if (err) { setError(err.code === "23505" ? "Ce lien est déjà pris. Essaie une variante." : "Impossible de créer ton espace. Réessaie dans un instant."); return; }
@@ -341,6 +348,13 @@ function Onboarding({ supabase, userId, email, onDone }: { supabase: ReturnType<
           <span className="pl-4 text-sm text-stone-400">bookmeagain.com/</span>
           <input value={slug} onChange={e => { setSlugTouched(true); setSlug(slugify(e.target.value)); }} placeholder="sophie-beaute" className="flex-1 py-3 pr-4 text-sm text-accent-700 bg-transparent focus:outline-none" />
         </div>
+      </div>
+      <div>
+        <label className="text-xs font-medium text-stone-500">Mot de passe <span className="font-normal text-stone-400">(facultatif)</span></label>
+        <input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="8 caractères minimum" className={`${input} mt-1`} />
+        <p className="text-xs text-stone-400 mt-1">
+          {password && !pwOk ? <span className="text-red-600">8 caractères minimum.</span> : "Pour te connecter dans l'app mobile avec ton email et ce mot de passe. Sans mot de passe, tu te connectes avec un code reçu par email."}
+        </p>
       </div>
       <button onClick={submit} disabled={busy || !valid} className={primary}>{busy ? "Création…" : "Créer mon espace"}</button>
       {error && <p className="text-sm text-red-600 text-center">{error}</p>}

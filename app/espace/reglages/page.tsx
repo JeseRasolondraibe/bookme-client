@@ -28,6 +28,7 @@ export default function ReglagesPage() {
       <ThemeCard />
       <DepositsCard />
       <CalendarCard />
+      <PasswordCard />
       <AccountCard />
     </div>
   );
@@ -259,6 +260,44 @@ function CalendarCard() {
         actions={<><Button onClick={() => setAskRegen(false)}>Annuler</Button><Button variant="primary" onClick={() => { setAskRegen(false); loadFeed(true); }}>Régénérer</Button></>} />}
       {askOff && <Confirm title="Ne plus bloquer mes occupations ?" onClose={() => setAskOff(false)} body="Les créneaux pris dans ton agenda seront de nouveau proposés aux clientes."
         actions={<><Button onClick={() => setAskOff(false)}>Annuler</Button><Button variant="danger" onClick={disable}>Désactiver</Button></>} />}
+    </Card>
+  );
+}
+
+// Mot de passe pour l'app mobile (les comptes créés sur le web n'en ont pas au départ).
+function PasswordCard() {
+  const [pw, setPw] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const ok = pw.length >= 8 && pw === confirm;
+
+  async function save() {
+    setBusy(true); setError(""); setSaved(false);
+    const { error: err } = await sb().auth.updateUser({ password: pw });
+    setBusy(false);
+    if (err) { setError(err.code === "same_password" ? "C'est déjà ton mot de passe actuel." : /weak|short|least/i.test(err.message) ? "Mot de passe trop faible : 8 caractères minimum." : "Impossible d'enregistrer. Réessaie."); return; }
+    setPw(""); setConfirm(""); setSaved(true);
+  }
+
+  return (
+    <Card title="Mot de passe pour l'app">
+      <p className="text-sm text-stone-500 mb-4">Choisis un mot de passe pour te connecter dans l&apos;app mobile avec ton email. Tu peux aussi toujours te connecter avec un code reçu par email.</p>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <Field label="Nouveau mot de passe" hint="8 caractères minimum">
+          <input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} className={inputCls} />
+        </Field>
+        <Field label="Confirmer">
+          <input type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} className={inputCls} />
+        </Field>
+      </div>
+      {confirm && pw !== confirm && <p className="text-sm text-red-600 mt-2">Les deux mots de passe ne correspondent pas.</p>}
+      {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
+      <div className="flex items-center gap-3 mt-4">
+        <Button variant="primary" onClick={save} disabled={busy || !ok}>{busy ? "Enregistrement…" : "Enregistrer le mot de passe"}</Button>
+        <Saved on={saved} />
+      </div>
     </Card>
   );
 }
