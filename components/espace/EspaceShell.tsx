@@ -259,6 +259,15 @@ function Login({ supabase }: { supabase: ReturnType<typeof createClient> }) {
     }
     setStep("code");
   }
+  // Google / Apple : redirection vers le fournisseur puis retour sur /espace.
+  // Compte inconnu = création (le web peut créer des comptes, contrairement à l'app iOS).
+  async function oauth(provider: "google" | "apple") {
+    if (signup && !agree) { setError("Coche d'abord la politique de confidentialité."); return; }
+    setBusy(true); setError("");
+    const { error: err } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/espace` } });
+    if (err) { setBusy(false); setError(`Connexion ${provider === "google" ? "Google" : "Apple"} impossible. Réessaie ou utilise ton email.`); }
+  }
+
   async function verifyCode() {
     setBusy(true); setError("");
     const { error: err } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: "email" });
@@ -303,6 +312,17 @@ function Login({ supabase }: { supabase: ReturnType<typeof createClient> }) {
         </label>
       )}
       <button onClick={sendCode} disabled={busy || !canSend} className={primary}>{busy ? "Envoi…" : "Recevoir un code"}</button>
+      <div className="flex items-center gap-3 text-xs text-stone-400"><span className="flex-1 h-px bg-stone-200" />ou<span className="flex-1 h-px bg-stone-200" /></div>
+      <button onClick={() => oauth("apple")} disabled={busy}
+        className="w-full flex items-center justify-center gap-2 bg-black text-white font-medium py-3 rounded-xl disabled:opacity-50">
+        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor" aria-hidden><path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.19-1.73-1.36-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.1 8.79.73 1.06 1.6 2.25 2.74 2.2 1.1-.04 1.51-.71 2.84-.71 1.33 0 1.7.71 2.86.69 1.18-.02 1.93-1.08 2.65-2.14.84-1.23 1.18-2.42 1.2-2.48-.03-.01-2.3-.88-2.32-3.5zM14.2 6.13c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.55 1.31-.56.65-1.05 1.69-.92 2.68.97.08 1.97-.49 2.57-1.23z"/></svg>
+        {signup ? "Créer mon compte avec Apple" : "Continuer avec Apple"}
+      </button>
+      <button onClick={() => oauth("google")} disabled={busy}
+        className="w-full flex items-center justify-center gap-2 bg-white border border-stone-200 text-stone-800 font-medium py-3 rounded-xl hover:bg-stone-50 disabled:opacity-50">
+        <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.4-1.7 4.1-5.5 4.1-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.5 12 2.5 6.8 2.5 2.6 6.7 2.6 12s4.2 9.5 9.4 9.5c5.4 0 9-3.8 9-9.2 0-.6-.1-1.1-.2-1.6H12z"/></svg>
+        {signup ? "Créer mon compte avec Google" : "Continuer avec Google"}
+      </button>
       {error && <p className="text-sm text-red-600 text-center">{error}</p>}
     </div>
   );
@@ -358,7 +378,7 @@ function Onboarding({ supabase, userId, email, onDone }: { supabase: ReturnType<
       </div>
       <button onClick={submit} disabled={busy || !valid} className={primary}>{busy ? "Création…" : "Créer mon espace"}</button>
       {error && <p className="text-sm text-red-600 text-center">{error}</p>}
-      <p className="text-xs text-stone-400 text-center">Tu pourras tout modifier ensuite dans Réglages.</p>
+      <p className="text-xs text-stone-400 text-center">Tu pourras tout modifier ensuite dans Réglages. En créant ton espace, tu acceptes la <a href="/privacy" target="_blank" className="underline">politique de confidentialité</a>.</p>
     </div>
   );
 }
