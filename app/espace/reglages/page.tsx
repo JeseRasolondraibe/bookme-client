@@ -1,6 +1,7 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Card, useEspace } from "@/components/espace/EspaceShell";
 import { Button, Chips, Confirm, Field, Toggle, inputCls, resizeImage } from "@/components/espace/ui";
 import { sb } from "@/lib/espace/client";
@@ -49,9 +50,14 @@ const IC = {
   logout: "M304 336v40a40 40 0 01-40 40H104a40 40 0 01-40-40V136a40 40 0 0140-40h152c22.09 0 48 17.91 48 40v40M368 336l80-80-80-80M176 256h256",
 };
 
-export default function ReglagesPage() {
+export default function Page() {
+  return <Suspense><ReglagesPage /></Suspense>;
+}
+
+function ReglagesPage() {
   const { presta } = useEspace();
-  const [sub, setSub] = useState<Sub>(null);
+  const params = useSearchParams();
+  const [sub, setSub] = useState<Sub>((params.get("sub") as Sub) ?? null);
   const theme = THEME_LABELS[presta.theme ?? "epure"] ?? "Épuré";
   const back = <button onClick={() => setSub(null)} className="self-start min-h-11 text-[15px] font-semibold text-accent-700">‹ Profil</button>;
 

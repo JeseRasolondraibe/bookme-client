@@ -1,6 +1,7 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { sb } from "@/lib/espace/client";
 import { useEspace } from "@/components/espace/EspaceShell";
 import { Toggle } from "@/components/espace/ui";
@@ -51,12 +52,17 @@ function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () 
   return <button onClick={onClick} aria-pressed={on} className={`px-3 py-1.5 rounded-full text-sm border ${on ? "bg-accent-600 border-accent-600 text-on-accent" : "bg-surface border-stone-200 text-stone-600"}`}>{label}</button>;
 }
 
-export default function MarketingPage() {
+export default function Page() {
+  return <Suspense><MarketingPage /></Suspense>;
+}
+
+function MarketingPage() {
   const { presta } = useEspace();
   const [autos, setAutos] = useState<Record<Kind, Automation> | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [err, setErr] = useState("");
-  const [flash, setFlash] = useState(false);
+  const params = useSearchParams();
+  const [flash, setFlash] = useState(params.get("flash") === "1");
 
   const load = useCallback(async () => {
     const [a, s] = await Promise.all([loadAutos(presta.id), loadStats(presta.id).catch(() => null)]);
