@@ -16,7 +16,7 @@ export function clash(all: Booking[], self: Booking, startIso: string): Booking 
 
 export async function reschedule(b: Booking, all: Booking[], newIso: string): Promise<string | null> {
   const c = clash(all, b, newIso);
-  if (c) return `Ce créneau chevauche le RDV de ${c.client_name ?? "une cliente"}.`;
+  if (c) return `Ce créneau chevauche le RDV de ${c.client_name ?? "un(e) client(e)"}.`;
   const { error } = await sb().from("bookings").update({ booked_at: newIso }).eq("id", b.id);
   if (error) return error.code === "23505" ? "Un autre rendez-vous existe déjà à cet horaire." : "Le déplacement n'a pas pu être enregistré.";
   return null;
@@ -31,7 +31,7 @@ export async function cancel(b: Booking, refund: boolean | null): Promise<string
 
 export async function restore(b: Booking, all: Booking[]): Promise<string | null> {
   const c = clash(all, b, b.booked_at);
-  if (c) return `Ce créneau est maintenant pris par ${c.client_name ?? "une autre cliente"}.`;
+  if (c) return `Ce créneau est maintenant pris par ${c.client_name ?? "un(e) autre client(e)"}.`;
   const { error } = await sb().from("bookings").update({ status: "confirmed" }).eq("id", b.id);
   if (error) return error.code === "23505" ? "Ce créneau est maintenant pris." : "Impossible de réactiver ce RDV.";
   return null;

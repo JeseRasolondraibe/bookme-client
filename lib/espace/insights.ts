@@ -42,7 +42,7 @@ export function computeInsights(all: Booking[], avail: Availability[], now: Date
   const lapsed = buildClients(all, now).filter(c => isLapsed(c, now) && c.visits >= 2);
   if (lapsed.length) out.push({
     id: "lapsed", tone: "success", score: 2 + Math.min(lapsed.length, 5) / 5,
-    title: `${lapsed.length} cliente${lapsed.length > 1 ? "s" : ""} à relancer`,
+    title: `${lapsed.length} client(e)${lapsed.length > 1 ? "s" : ""} à relancer`,
     body: "Venues au moins deux fois, mais plus revues depuis longtemps et rien de prévu.",
     href: "/espace/clientes?filtre=relancer", cta: "Voir la liste",
   });

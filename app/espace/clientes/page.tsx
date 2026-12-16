@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Card, useEspace } from "@/components/espace/EspaceShell";
 import Messages from "@/components/espace/Messages";
 import MobileClient from "@/components/espace/MobileClient";
+import MobileClientList from "@/components/espace/MobileClientList";
 import { type Client, buildClients, download, fmtDate, fmtEuros, fmtTime, isLapsed, toCsv, wall } from "@/lib/espace/data";
 
 type Filter = "all" | "loyal" | "lapsed" | "new";
@@ -81,6 +82,8 @@ function ClientesPage() {
   return (
     <div className="flex flex-col gap-6">
       {modeSwitch}
+      <div className="lg:hidden -mt-3"><MobileClientList clients={clients} onOpen={setOpen} /></div>
+      <div className="hidden lg:flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-head text-3xl font-semibold text-stone-900">Client(e)s</h1>
@@ -141,6 +144,7 @@ function ClientesPage() {
         </table>
       </div>
 
+      </div>
       {open && <MobileClient c={open} onClose={() => setOpen(null)} />}
       {open && <div className="hidden lg:block"><ClientPanel c={open} onClose={() => setOpen(null)} /></div>}
     </div>
