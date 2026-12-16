@@ -136,6 +136,22 @@ export default function EspaceShell({ children }: { children: React.ReactNode })
 
   const reload = useCallback(() => setTick(t => t + 1), []);
 
+  // Pastille des messages non lus sur l'onglet Client(e)s, comme dans l'app.
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!presta) return;
+    const count = () => supabase.from("messages").select("id", { count: "exact", head: true })
+      .eq("presta_id", presta.id).eq("sender", "client").is("read_at", null)
+      .then(({ count: n }) => setUnread(n ?? 0));
+    count();
+    const ch = supabase.channel(`espace-unread-${presta.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `presta_id=eq.${presta.id}` }, () => count())
+      .subscribe();
+    const onFocus = () => count();
+    window.addEventListener("focus", onFocus);
+    return () => { supabase.removeChannel(ch); window.removeEventListener("focus", onFocus); };
+  }, [presta, supabase, pathname]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearchOpen(o => !o); }
@@ -158,7 +174,6 @@ export default function EspaceShell({ children }: { children: React.ReactNode })
   const initial = (presta.name ?? "?").trim().charAt(0).toUpperCase();
 
   const isActive = (href: string) => href === "/espace" ? pathname === "/espace" : pathname.startsWith(href);
-  const currentLabel = [...NAV].reverse().find(n => isActive(n.href))?.label ?? "Book Me Again";
 
   const navLink = (n: (typeof NAV)[number], compact = false) => {
     const active = n.href === "/espace" ? pathname === "/espace" : pathname.startsWith(n.href);
@@ -197,17 +212,8 @@ export default function EspaceShell({ children }: { children: React.ReactNode })
       </aside>
 
       <div className="min-w-0">
-        <header className="lg:hidden sticky top-0 z-20 bg-stone-50/90 backdrop-blur-md border-b border-stone-200/70" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-          <div className="flex items-center justify-between px-4 h-12">
-            <span className="font-head text-[17px] font-semibold text-stone-900 truncate">{currentLabel}</span>
-            <div className="flex items-center gap-1">
-              <button onClick={() => setSearchOpen(true)} aria-label="Rechercher" className="p-2 text-accent-600"><Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4" className="w-5 h-5" /></button>
-              {presta.avatar_url
-                ? <img src={presta.avatar_url} alt="" className="w-8 h-8 rounded-full object-cover" />
-                : <div className="w-8 h-8 rounded-full bg-accent-600 text-white text-sm flex items-center justify-center font-semibold">{initial}</div>}
-            </div>
-          </div>
-        </header>
+        {/* Mobile : pas de barre de titre, comme l'app (chaque écran porte son propre en-tête). */}
+        <div className="lg:hidden" style={{ height: "env(safe-area-inset-top)" }} />
 
         {expired && (
           <div className="bg-amber-50 border-b border-amber-200 text-amber-800 text-sm px-6 py-2.5">
@@ -215,7 +221,7 @@ export default function EspaceShell({ children }: { children: React.ReactNode })
           </div>
         )}
 
-        <main className="max-w-[1180px] mx-auto px-4 sm:px-8 pt-5 pb-28 sm:py-10 lg:pb-10">
+        <main className="max-w-[1180px] mx-auto px-4 sm:px-8 pt-3 pb-28 sm:pt-6 lg:py-10">
           {loadError ? <p className="text-sm text-red-600">{loadError}</p>
             : !bookings ? <Skeleton />
             : <EspaceContext.Provider value={{ presta, bookings, availabilities, now: parisNow(), reload }}>{children}</EspaceContext.Provider>}
@@ -228,7 +234,13 @@ export default function EspaceShell({ children }: { children: React.ReactNode })
             const active = isActive(n.href);
             return (
               <Link key={n.href} href={n.href} className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${active ? "text-accent-600" : "text-stone-400"}`}>
-                <IonIcon href={n.href} on={active} />{n.label}
+                <span className="relative">
+                  <IonIcon href={n.href} on={active} />
+                  {n.href === "/espace/clientes" && unread > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-accent-600 text-on-accent text-[11px] font-bold leading-[18px] text-center">{unread > 9 ? "9+" : unread}</span>
+                  )}
+                </span>
+                {n.label}
               </Link>
             );
           })}
