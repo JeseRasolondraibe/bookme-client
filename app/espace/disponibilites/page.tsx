@@ -97,21 +97,24 @@ export default function DisposPage() {
   const datedOf = (date: string) => sessions.filter(s => s.date === date).sort((a, b) => sessStart(a) - sessStart(b));
 
   const TABS: { id: Tab; label: string }[] = [
-    { id: "week", label: mode === "sessions" ? "Semaine type" : "Planning" },
-    { id: "dates", label: "Semaine par semaine" },
-    { id: "places", label: `Lieux${locs.length ? ` (${locs.length})` : ""}` },
+    { id: "week", label: "Semaine type" },
+    { id: "dates", label: "Calendrier" },
+    { id: "places", label: "Lieux" },
   ];
 
   if (!loaded) return <p className="text-sm text-stone-400">Chargement…</p>;
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-head text-3xl font-semibold text-stone-900">Disponibilités</h1>
-          <p className="text-sm text-stone-500">{mode === "sessions" ? "Mode Séances : tes client(e)s réservent sur les séances que tu poses." : "Mode Horaires : tes client(e)s réservent dans tes heures d'ouverture."}</p>
+      <div className="flex items-center lg:items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-head text-[28px] lg:text-3xl font-semibold text-stone-900">Disponibilités</h1>
+          <p className="text-sm text-stone-500">Ce que tes client(e)s peuvent réserver</p>
         </div>
-        <div className="flex bg-surface border border-stone-200 rounded-full p-1 text-sm">
+        {/* Mobile : comme l'app, le bouton annonce le mode vers lequel on passe. */}
+        <button onClick={() => setModeAsk(mode === "sessions" ? "hours" : "sessions")}
+          className="lg:hidden shrink-0 rounded-xl bg-accent-50 text-accent-700 px-3 min-h-9 text-sm font-semibold">{mode === "sessions" ? "Mode horaires" : "Mode séances"}</button>
+        <div className="hidden lg:flex bg-surface border border-stone-200 rounded-full p-1 text-sm">
           {(["hours", "sessions"] as const).map(m => (
             <button key={m} onClick={() => m !== mode && setModeAsk(m)} className={`px-4 py-1.5 rounded-full ${mode === m ? "bg-accent-600 text-on-accent" : "text-stone-600"}`}>
               {m === "hours" ? "Horaires" : "Séances"}
@@ -120,7 +123,13 @@ export default function DisposPage() {
         </div>
       </div>
 
-      <div className="flex gap-1 border-b border-stone-200">
+      <div className="lg:hidden flex bg-stone-100 rounded-xl p-[3px] -mt-2">
+        {TABS.map(t => (
+          <button key={t.id} onClick={() => setTab(t.id)} aria-selected={tab === t.id} role="tab"
+            className={`flex-1 py-2 rounded-[10px] text-sm font-semibold ${tab === t.id ? "bg-surface text-accent-700 shadow-sm" : "text-stone-400"}`}>{t.label}</button>
+        ))}
+      </div>
+      <div className="hidden lg:flex gap-1 border-b border-stone-200">
         {TABS.map(t => (
           <button key={t.id} onClick={() => setTab(t.id)} className={`px-4 py-2.5 text-sm -mb-px border-b-2 ${tab === t.id ? "border-accent-600 text-stone-900 font-medium" : "border-transparent text-stone-500 hover:text-stone-800"}`}>{t.label}</button>
         ))}
@@ -134,7 +143,23 @@ export default function DisposPage() {
               const av = avails.find(a => a.day_of_week === i);
               const h = av ? hoursFrom(av) : null;
               return (
-                <div key={d} className="flex items-center gap-4 px-5 py-4">
+                <div key={d}>
+                <div className="lg:hidden flex items-center gap-3 px-4 py-3">
+                  <button onClick={() => setEditDow(i)} className="flex-1 min-w-0 text-left">
+                    <span className="flex justify-between gap-3">
+                      <span className={`text-[15px] font-semibold ${av ? "text-stone-900" : "text-stone-400"}`}>{d}</span>
+                      {h ? <span className="text-[15px] text-stone-900 tabular-nums">{h.start} – {h.end}</span> : <span className="text-[15px] text-stone-400">Fermé</span>}
+                    </span>
+                    {h && (h.breakOn || locLabel(av!.location_id)) && (
+                      <span className="flex items-center gap-2 mt-1">
+                        {h.breakOn && <span className="text-[13px] text-stone-400">Pause {h.breakStart}–{h.breakEnd}</span>}
+                        {locLabel(av!.location_id) && <span className="text-xs bg-accent-50 text-accent-700 rounded-full px-2 py-0.5 truncate">{locLabel(av!.location_id)}</span>}
+                      </span>
+                    )}
+                  </button>
+                  <Toggle checked={!!av} onChange={on => on ? setEditDow(i) : setCloseAsk(i)} label={`${d} ouvert`} />
+                </div>
+                <div className="hidden lg:flex items-center gap-4 px-5 py-4">
                   <Toggle checked={!!av} onChange={on => on ? setEditDow(i) : setCloseAsk(i)} label={`${d} ouvert`} />
                   <button onClick={() => setEditDow(i)} className="flex-1 text-left flex flex-wrap items-baseline gap-x-4">
                     <span className="w-24 font-medium text-stone-900">{d}</span>
@@ -143,6 +168,7 @@ export default function DisposPage() {
                     {av && locLabel(av.location_id) && <span className="text-xs bg-accent-50 text-accent-700 rounded-full px-2 py-0.5">{locLabel(av.location_id)}</span>}
                   </button>
                   <button onClick={() => setEditDow(i)} className="text-sm text-accent-600">Modifier</button>
+                </div>
                 </div>
               );
             })}
@@ -176,13 +202,58 @@ export default function DisposPage() {
 
       {tab === "dates" && (
         <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-2">
+          <div className="lg:hidden flex flex-col gap-3">
+            <p className="text-sm text-stone-400">{mode === "sessions" ? "Choisis une date pour déplacer tes séances juste ce jour-là, ou le fermer. Ta semaine type ne bouge pas." : "Touche un jour pour le fermer ou changer ses horaires juste cette fois. Ta semaine type ne bouge pas."}</p>
+            <div className="flex items-center justify-between">
+              <button onClick={() => setWeekStart(w => addDays(w, -7))} aria-label="Semaine précédente" className="w-10 h-10 text-2xl text-stone-900">‹</button>
+              <div className="text-center">
+                <p className="text-sm font-bold text-stone-900">{shortDate(isoDay(weekStart))} – {shortDate(weekEnd)}</p>
+                {isoDay(weekStart) !== isoDay(monday(new Date())) && <button onClick={() => setWeekStart(monday(new Date()))} className="text-xs font-medium text-accent-700">Revenir à cette semaine</button>}
+              </div>
+              <button onClick={() => setWeekStart(w => addDays(w, 7))} aria-label="Semaine suivante" className="w-10 h-10 text-2xl text-stone-900">›</button>
+            </div>
+            <div className="bg-surface border border-stone-200 rounded-2xl divide-y divide-stone-200">
+              {DAY_SHORT.map((d, i) => {
+                const date = isoDay(addDays(weekStart, i)), past = date < today, isToday = date === today;
+                let line: string, sub: string | null = null, modified = false, open = false;
+                if (mode === "sessions") {
+                  const ov = overrides.find(o => o.date === date);
+                  const dated = datedOf(date);
+                  const list = ov?.is_closed ? [] : dated.length ? dated : weeklyOf(i);
+                  open = list.length > 0; modified = !!ov?.is_closed || dated.length > 0;
+                  line = open ? daySummary(list, svcs) : "Fermé";
+                } else {
+                  const info = infoForDate(i);
+                  modified = info.kind === "open-ex" || info.kind === "closed-ex";
+                  if ("h" in info && info.h) {
+                    open = true; line = `${info.h.start} – ${info.h.end}`;
+                    sub = [info.h.breakOn ? `Pause ${info.h.breakStart}–${info.h.breakEnd}` : null, locLabel(info.loc)].filter(Boolean).join(" · ") || null;
+                  } else line = "Fermé";
+                }
+                return (
+                  <button key={date} disabled={past} onClick={() => setEditDate(date)} className={`w-full flex items-center gap-3 px-4 py-3 text-left ${past ? "opacity-40" : ""}`}>
+                    <span className={`w-11 h-11 rounded-xl flex flex-col items-center justify-center shrink-0 ${isToday ? "bg-accent-600 text-on-accent" : "bg-stone-100 text-stone-900"}`}>
+                      <span className={`text-[10px] font-semibold ${isToday ? "" : "text-stone-400"}`}>{d.charAt(0)}</span>
+                      <span className="font-head text-base leading-none">{new Date(date + "T00:00:00").getDate()}</span>
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className={`block text-[15px] ${open ? "text-stone-900" : "text-stone-400"}`}>{line}</span>
+                      {sub && <span className="block text-[13px] text-stone-400 truncate">{sub}</span>}
+                    </span>
+                    {modified && <span className="bg-accent-50 text-accent-700 rounded-full px-2 py-0.5 text-[11px] font-semibold">Modifié</span>}
+                    {!past && <span className="text-stone-400">›</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="hidden lg:flex items-center gap-2">
             <Button onClick={() => setWeekStart(w => addDays(w, -7))}>‹</Button>
             <Button onClick={() => setWeekStart(monday(new Date()))}>Cette semaine</Button>
             <Button onClick={() => setWeekStart(w => addDays(w, 7))}>›</Button>
             <span className="ml-2 font-medium text-stone-800">{shortDate(isoDay(weekStart))} – {shortDate(weekEnd)}</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+          <div className="hidden lg:grid grid-cols-4 xl:grid-cols-7 gap-3">
             {DAY_SHORT.map((d, i) => {
               const date = isoDay(addDays(weekStart, i)), past = date < today;
               let body: React.ReactNode, tag: string | null = null, closed = false;
@@ -214,13 +285,13 @@ export default function DisposPage() {
               );
             })}
           </div>
-          <p className="text-xs text-stone-400">Clique sur un jour pour le modifier juste cette fois (congés, horaires décalés…). Les rendez-vous déjà pris ne sont jamais annulés.</p>
+          <p className="hidden lg:block text-xs text-stone-400">Clique sur un jour pour le modifier juste cette fois (congés, horaires décalés…). Les rendez-vous déjà pris ne sont jamais annulés.</p>
         </div>
       )}
 
       {tab === "places" && (
         <div className="flex flex-col gap-4 max-w-2xl">
-          <p className="text-sm text-stone-500">Tu travailles à plusieurs endroits ? Crée tes lieux puis choisis-en un pour chaque jour. Sans lieu, l&apos;adresse de ton profil est utilisée.</p>
+          <p className="text-sm text-stone-500">{locs.length ? "Attribue un lieu à chaque jour de ta semaine type. Ton client(e) le voit en réservant et dans son email de confirmation." : "Tu exerces à plusieurs endroits selon les jours ? Ajoute-les ici. Sinon, l'adresse de ton profil est utilisée partout."}</p>
           {locs.map(l => (
             <button key={l.id} onClick={() => setEditLoc(l)} className="bg-surface border border-stone-200 rounded-2xl p-4 text-left hover:border-accent-400">
               <p className="font-medium text-stone-900">{l.label}</p>
@@ -530,11 +601,12 @@ function Templates({ templates, weekly, prestaId, onChanged, onError }: { templa
 function Horizon({ months, date, today, onSave }: { months: number; date: string | null; today: string; onSave: (p: { booking_horizon_months?: number; booking_horizon_date?: string | null }) => void }) {
   const resolved = useMemo(() => resolveHorizon(months, date, today), [months, date, today]);
   return (
-    <Card title="Jusqu'à quand réserver ?">
+    <Card title="Ouverture des réservations">
+      <p className="text-sm text-stone-400 -mt-2 mb-3">Jusqu&apos;où tes client(e)s peuvent réserver à l&apos;avance.</p>
       <Chips value={date ? -1 : months} onChange={m => onSave({ booking_horizon_months: m, booking_horizon_date: null })} options={HORIZONS.map(m => ({ value: m, label: m >= 12 ? `${m / 12} an${m > 12 ? "s" : ""}` : `${m} mois` }))} />
-      <label className="flex items-center gap-3 text-sm mt-4"><Toggle checked={!!date} onChange={on => onSave({ booking_horizon_date: on ? resolveHorizon(months, null, today) : null })} /> Date précise</label>
+      <label className="flex items-center gap-3 text-sm mt-4"><Toggle checked={!!date} onChange={on => onSave({ booking_horizon_date: on ? resolveHorizon(months, null, today) : null })} /> Jusqu&apos;à une date précise</label>
       {date && <input type="date" min={today} value={date} onChange={e => e.target.value && onSave({ booking_horizon_date: e.target.value })} className={`${inputCls} mt-3`} />}
-      <p className="text-xs text-stone-500 mt-3">Tes client(e)s peuvent réserver jusqu&apos;au {new Date(resolved + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.</p>
+      <p className="text-xs text-stone-500 mt-3">Réservable jusqu&apos;au {new Date(resolved + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.</p>
     </Card>
   );
 }
