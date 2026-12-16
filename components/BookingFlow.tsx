@@ -139,12 +139,12 @@ export default function BookingFlow({ presta, services }: { presta: Presta; serv
               prestation dans la colonne 2, pendant que Réservation reste en
               haut (colonne 3 à partir de xl).
         */}
-        <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_300px] items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_300px] items-start">
           <div className="lg:row-span-3">
             <PrestaCard presta={presta} />
           </div>
 
-          <div className="bg-surface rounded-2xl border border-stone-200 p-5 sm:p-7">
+          <div className="min-w-0 bg-surface rounded-2xl border border-stone-200 p-5 sm:p-7">
             {paymentCancelled && step === 1 && (
               <p role="status" className="mb-5 text-sm bg-stone-100 text-stone-700 rounded-xl px-4 py-3">
                 Paiement de l&apos;acompte annulé : votre rendez-vous n&apos;est pas réservé. Vous pouvez choisir à nouveau un créneau.
