@@ -28,7 +28,7 @@ export default function ExportsPage() {
 
   function exportDetail() {
     download(`recettes-${presta.slug}-${year}.csv`, toCsv([
-      ["Date", "Heure", "Cliente", "Prestation", "Montant (€)", "Nature", "Acompte (€)", "Statut acompte", "Lieu"],
+      ["Date", "Heure", "Client(e)", "Prestation", "Montant (€)", "Nature", "Acompte (€)", "Statut acompte", "Lieu"],
       ...done.map(b => [fmtDate(wall(b), {}), fmtTime(wall(b)), b.client_name, b.service_name, amount(b), "Prestation", b.deposit_amount ? Number(b.deposit_amount) : null, b.deposit_status === "none" ? null : b.deposit_status, b.location_label]),
       ...kept.map(b => [fmtDate(wall(b), {}), fmtTime(wall(b)), b.client_name, b.service_name, Number(b.deposit_amount), "Acompte conservé (annulation)", Number(b.deposit_amount), "kept", b.location_label]),
     ]));
@@ -56,7 +56,7 @@ export default function ExportsPage() {
       <div className="grid sm:grid-cols-2 gap-3">
         <button onClick={exportDetail} className="bg-surface border border-stone-200 rounded-2xl p-5 text-left hover:border-accent-500">
           <p className="font-semibold text-stone-900">Livre des recettes {year}</p>
-          <p className="text-sm text-stone-500 mt-1">Une ligne par RDV honoré (date, cliente, prestation, montant) + acomptes conservés.</p>
+          <p className="text-sm text-stone-500 mt-1">Une ligne par RDV honoré (date, client(e), prestation, montant) + acomptes conservés.</p>
         </button>
         <button onClick={exportMonthly} className="bg-surface border border-stone-200 rounded-2xl p-5 text-left hover:border-accent-500">
           <p className="font-semibold text-stone-900">Synthèse mensuelle {year}</p>

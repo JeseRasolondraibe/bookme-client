@@ -51,7 +51,7 @@ export default function PrestationsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-head text-3xl font-semibold text-stone-900">Prestations</h1>
-          <p className="text-sm text-stone-500">Ce que tes clientes peuvent réserver sur ta page.</p>
+          <p className="text-sm text-stone-500">Ce que tes client(e)s peuvent réserver sur ta page.</p>
         </div>
         <Button variant="primary" onClick={() => setEditing({})}>+ Nouvelle prestation</Button>
       </div>
@@ -270,7 +270,7 @@ function Editor({ svc, prestaId, rules, depositsOn, onClose, onSaved }: { svc: P
 
       {svc.id ? (
         <>
-          <Field label="Options" hint="Suppléments cochés par la cliente">
+          <Field label="Options" hint="Suppléments cochés par le/la client(e)">
             <ul className="flex flex-col gap-1.5 mb-2">
               {options.map(o => (
                 <li key={o.id} className="flex justify-between items-center bg-stone-100 rounded-lg px-3 py-2 text-sm">

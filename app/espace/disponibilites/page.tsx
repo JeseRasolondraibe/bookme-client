@@ -109,7 +109,7 @@ export default function DisposPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-head text-3xl font-semibold text-stone-900">Disponibilités</h1>
-          <p className="text-sm text-stone-500">{mode === "sessions" ? "Mode Séances : tes clientes réservent sur les séances que tu poses." : "Mode Horaires : tes clientes réservent dans tes heures d'ouverture."}</p>
+          <p className="text-sm text-stone-500">{mode === "sessions" ? "Mode Séances : tes client(e)s réservent sur les séances que tu poses." : "Mode Horaires : tes client(e)s réservent dans tes heures d'ouverture."}</p>
         </div>
         <div className="flex bg-surface border border-stone-200 rounded-full p-1 text-sm">
           {(["hours", "sessions"] as const).map(m => (
@@ -248,13 +248,13 @@ export default function DisposPage() {
       {modeAsk && (
         <Confirm title={modeAsk === "sessions" ? "Passer en mode Séances ?" : "Revenir aux horaires ?"} onClose={() => setModeAsk(null)}
           body={modeAsk === "sessions"
-            ? <>Tu poses tes prestations directement sur la journée. Tes clientes ne pourront réserver que sur tes séances : tant que tu n&apos;en as posé aucune, plus aucun créneau n&apos;est proposé.<br /><br />Tes horaires actuels sont gardés.</>
-            : "Tes clientes réserveront de nouveau selon tes horaires d'ouverture. Tes séances sont gardées pour plus tard."}
+            ? <>Tu poses tes prestations directement sur la journée. Tes client(e)s ne pourront réserver que sur tes séances : tant que tu n&apos;en as posé aucune, plus aucun créneau n&apos;est proposé.<br /><br />Tes horaires actuels sont gardés.</>
+            : "Tes client(e)s réserveront de nouveau selon tes horaires d'ouverture. Tes séances sont gardées pour plus tard."}
           actions={<><Button onClick={() => setModeAsk(null)}>Annuler</Button><Button variant="primary" onClick={() => switchMode(modeAsk)}>{modeAsk === "sessions" ? "Passer en mode Séances" : "Revenir aux horaires"}</Button></>} />
       )}
       {closeAsk !== null && (
         <Confirm title={`Fermer le ${DAY_FULL[closeAsk].toLowerCase()} ?`} onClose={() => setCloseAsk(null)}
-          body="Tes clientes ne pourront plus réserver ce jour-là. Les rendez-vous déjà pris sont conservés."
+          body="Tes client(e)s ne pourront plus réserver ce jour-là. Les rendez-vous déjà pris sont conservés."
           actions={<><Button onClick={() => setCloseAsk(null)}>Annuler</Button><Button variant="danger" onClick={() => closeDow(closeAsk)}>Fermer</Button></>} />
       )}
     </div>
@@ -534,7 +534,7 @@ function Horizon({ months, date, today, onSave }: { months: number; date: string
       <Chips value={date ? -1 : months} onChange={m => onSave({ booking_horizon_months: m, booking_horizon_date: null })} options={HORIZONS.map(m => ({ value: m, label: m >= 12 ? `${m / 12} an${m > 12 ? "s" : ""}` : `${m} mois` }))} />
       <label className="flex items-center gap-3 text-sm mt-4"><Toggle checked={!!date} onChange={on => onSave({ booking_horizon_date: on ? resolveHorizon(months, null, today) : null })} /> Date précise</label>
       {date && <input type="date" min={today} value={date} onChange={e => e.target.value && onSave({ booking_horizon_date: e.target.value })} className={`${inputCls} mt-3`} />}
-      <p className="text-xs text-stone-500 mt-3">Tes clientes peuvent réserver jusqu&apos;au {new Date(resolved + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.</p>
+      <p className="text-xs text-stone-500 mt-3">Tes client(e)s peuvent réserver jusqu&apos;au {new Date(resolved + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.</p>
     </Card>
   );
 }
@@ -559,7 +559,7 @@ function LocationEditor({ loc, avails, prestaId, count, onClose, onSaved }: { lo
       <Field label="Adresse exacte" hint="Envoyée par email, jamais affichée"><input value={address} onChange={e => setAddress(e.target.value)} placeholder="12 rue …" className={inputCls} /></Field>
       {err && <p className="text-sm text-red-600">{err}</p>}
       {ask && <Confirm title="Supprimer ce lieu ?" onClose={() => setAsk(false)}
-        body={`${used.length ? `${used.join(", ")} ${used.length > 1 ? "repasseront" : "repassera"} sur l'adresse de ton profil. ` : ""}Les rendez-vous déjà pris gardent l'adresse communiquée à ta cliente.`}
+        body={`${used.length ? `${used.join(", ")} ${used.length > 1 ? "repasseront" : "repassera"} sur l'adresse de ton profil. ` : ""}Les rendez-vous déjà pris gardent l'adresse communiquée à ta/ton client(e).`}
         actions={<><Button onClick={() => setAsk(false)}>Annuler</Button><Button variant="danger" onClick={del}>Supprimer</Button></>} />}
     </Drawer>
   );

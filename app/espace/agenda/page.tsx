@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Button, Confirm, Field, inputCls } from "@/components/espace/ui";
 import { cancel, reschedule, restore, toBookedAt, updateContact } from "@/lib/espace/bookingActions";
 import { useEspace } from "@/components/espace/EspaceShell";
+import MobileAgenda from "@/components/espace/MobileAgenda";
 import { type Booking, DAYS, MONTHS, dayKey, dow, fmtDate, fmtEuros, fmtTime, wall } from "@/lib/espace/data";
 
 // Agenda grand écran. Déplacer (fiche ou glisser-déposer), annuler, réactiver :
@@ -48,7 +49,9 @@ export default function AgendaPage() {
     : `${MONTHS[monthStart.getUTCMonth()]} ${monthStart.getUTCFullYear()}`;
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
+    <div className="lg:hidden"><MobileAgenda onOpen={setOpen} /></div>
+    <div className="hidden lg:flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="font-head text-3xl font-semibold text-stone-900 mr-2">Agenda</h1>
         <div className="flex items-center gap-1">
@@ -72,7 +75,8 @@ export default function AgendaPage() {
       {view === "week" ? <Week start={weekStart} byDay={byDay} now={now} onOpen={setOpen} onDrop={(b, iso) => { setDropErr(""); setDrop({ b, iso }); }} />
         : <Month start={monthStart} byDay={byDay} now={now} onPick={d => { setAnchor(d); setView("week"); }} />}
 
-      <p className="text-xs text-stone-400">Glisse un RDV pour le déplacer, ou clique dessus pour le modifier. La cliente est prévenue par email à chaque changement.</p>
+      <p className="text-xs text-stone-400">Glisse un RDV pour le déplacer, ou clique dessus pour le modifier. Le/la client(e) est prévenu(e) par email à chaque changement.</p>
+    </div>
       {open && <Detail b={open} all={bookings} now={now} onClose={() => setOpen(null)} onChanged={() => { setOpen(null); reload(); }} />}
       {drop && (
         <Confirm title="Déplacer ce rendez-vous ?" onClose={() => setDrop(null)}
@@ -80,7 +84,7 @@ export default function AgendaPage() {
             {drop.b.client_name} · {drop.b.service_name}<br />
             <span className="line-through text-stone-400">{fmtDate(wall(drop.b), { weekday: "long", day: "numeric", month: "long" })} à {fmtTime(wall(drop.b))}</span><br />
             → <strong>{fmtDate(new Date(drop.iso), { weekday: "long", day: "numeric", month: "long" })} à {fmtTime(new Date(drop.iso))}</strong>
-            <p className="mt-2">La cliente recevra un email avec le nouvel horaire.</p>
+            <p className="mt-2">Le/la client(e) recevra un email avec le nouvel horaire.</p>
             {dropErr && <p className="text-red-600 mt-2">{dropErr}</p>}
           </>}
           actions={<><Button onClick={() => setDrop(null)}>Annuler</Button><Button variant="primary" onClick={async () => {
@@ -89,7 +93,7 @@ export default function AgendaPage() {
             setDrop(null); reload();
           }}>Déplacer</Button></>} />
       )}
-    </div>
+    </>
   );
 }
 
@@ -249,7 +253,7 @@ function Detail({ b, all, now, onClose, onChanged }: { b: Booking; all: Booking[
             <Field label="Date"><input type="date" value={date} onChange={e => setDate(e.target.value)} className={inputCls} /></Field>
             <Field label="Heure"><input type="time" step={300} value={time} onChange={e => setTime(e.target.value)} className={inputCls} /></Field>
           </div>
-          <p className="text-xs text-stone-500">La cliente recevra un email avec le nouvel horaire. Tu peux choisir un horaire hors de tes dispos (arrangement avec elle).</p>
+          <p className="text-xs text-stone-500">Le/la client(e) recevra un email avec le nouvel horaire. Tu peux choisir un horaire hors de tes dispos (arrangement avec lui/elle).</p>
         </div>}
 
         {mode === "edit" && <div className="mt-4 flex flex-col gap-3">

@@ -67,7 +67,7 @@ export default function StatsPage() {
         <Kpi label="Panier moyen" value={fmtEuros(s.avgTicket)} delta={delta(s.avgTicket, p.avgTicket)} />
         <Kpi label="Taux d'annulation" value={pct(s.cancelRate)} sub={`${s.countCancelled} annulé${s.countCancelled > 1 ? "s" : ""}`} />
         <Kpi label="Temps réservé" value={`${Math.floor(s.bookedMinutes / 60)} h ${String(s.bookedMinutes % 60).padStart(2, "0")}`} delta={delta(s.bookedMinutes, p.bookedMinutes)} />
-        <Kpi label="Nouvelles clientes" value={String(s.newClients)} sub={totalClients ? `${pct(s.newClients / totalClients)} des clientes` : undefined} delta={delta(s.newClients, p.newClients)} />
+        <Kpi label="Nouveaux/nouvelles client(e)s" value={String(s.newClients)} sub={totalClients ? `${pct(s.newClients / totalClients)} des client(e)s` : undefined} delta={delta(s.newClients, p.newClients)} />
         <Kpi label="Acomptes encaissés" value={fmtEuros(s.depositsPaid + s.depositsKept)} sub={s.depositsKept ? `dont ${fmtEuros(s.depositsKept)} gardés` : undefined} />
       </div>
 
@@ -171,7 +171,7 @@ export default function StatsPage() {
 
       <Card title="Fidélité">
         <div className="grid sm:grid-cols-3 gap-4 text-sm">
-          <div><p className="text-stone-500">Clientes sur la période</p><p className="text-xl font-semibold text-stone-900">{totalClients}</p></div>
+          <div><p className="text-stone-500">Client(e)s sur la période</p><p className="text-xl font-semibold text-stone-900">{totalClients}</p></div>
           <div><p className="text-stone-500">Dont déjà venues avant</p><p className="text-xl font-semibold text-stone-900">{s.returningClients} {totalClients > 0 && <span className="text-sm font-normal text-stone-400">({pct(s.returningClients / totalClients)})</span>}</p></div>
           <div><p className="text-stone-500">Nouvelles</p><p className="text-xl font-semibold text-stone-900">{s.newClients}</p></div>
         </div>

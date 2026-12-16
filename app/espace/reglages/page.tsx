@@ -7,7 +7,7 @@ import { sb } from "@/lib/espace/client";
 import { WEB_THEMES } from "@/lib/themes";
 import { parisNow } from "@/lib/espace/data";
 
-// Réglages : mêmes écritures que l'app (profile.tsx, appearance.tsx, deposits.tsx, calendar-sync.tsx, account.tsx).
+// Profil : mêmes écritures que l'app (profile.tsx, appearance.tsx, deposits.tsx, calendar-sync.tsx, account.tsx).
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://flrtdhzcimbkbcgczmea.supabase.co";
 const THEME_LABELS: Record<string, string> = { epure: "Épuré", doux: "Doux", nuit: "Nuit", sauge: "Sauge", terracotta: "Terracotta", lilas: "Lilas", ornoir: "Or noir", ocean: "Océan" };
@@ -17,19 +17,68 @@ const LOYAL: { value: number | null; label: string }[] = [{ value: null, label: 
 
 type Profile = { name: string; bio: string; phone: string; address: string; city: string; instagram: string; tiktok: string; website: string; other_link: string };
 
+// Ordre identique à l'écran Profil de l'app (bookme-fresh/app/(app)/profile.tsx) :
+// Mon lien › Mes infos › Réseaux › Enregistrer › Réglages › Compte.
+type Sub = null | "acomptes" | "agenda" | "apparence" | "compte";
+const ROW = "w-full flex items-center gap-3 px-4 min-h-[52px] text-left text-[15px] text-stone-900 hover:bg-stone-50 active:bg-stone-50";
+const SECTION = "text-[13px] font-bold text-stone-400 tracking-wider uppercase mt-2 -mb-3";
+
+function Row({ icon, label, value, onClick, href, danger }: { icon: string; label: string; value?: string; onClick?: () => void; href?: string; danger?: boolean }) {
+  const inner = <>
+    <svg viewBox="0 0 512 512" className={`w-5 h-5 shrink-0 ${danger ? "text-red-600" : "text-stone-400"}`} fill="none" stroke="currentColor" strokeWidth={32} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={icon} /></svg>
+    <span className={`flex-1 ${danger ? "text-red-600" : ""}`}>{label}</span>
+    {value && <span className="text-sm text-stone-400">{value}</span>}
+    {!danger && <span className="text-stone-400">›</span>}
+  </>;
+  return href ? <Link href={href} className={ROW}>{inner}</Link> : <button onClick={onClick} className={ROW}>{inner}</button>;
+}
+
+const IC = {
+  location: "M256 48c-79.5 0-144 61.39-144 137 0 87 96 224.87 131.25 272.49a15.77 15.77 0 0025.5 0C304 409.89 400 272.07 400 185c0-75.61-64.5-137-144-137zM256 160a48 48 0 100 96 48 48 0 000-96z",
+  card: "M48 96h416a32 32 0 0132 32v256a32 32 0 01-32 32H48a32 32 0 01-32-32V128a32 32 0 0132-32zM16 192h480M96 302h80v20H96z",
+  calendar: "M96 80h320a48 48 0 0148 48v288a48 48 0 01-48 48H96a48 48 0 01-48-48V128a48 48 0 0148-48zM128 48v32M384 48v32M464 160H48",
+  palette: "M430.11 347.9c-6.6-6.1-16.3-7.6-24.6-9-11.5-1.9-15.9-4-22.6-10-14.3-12.7-14.3-31.1 0-43.8l30.3-26.9c46.4-41 46.4-108.2 0-149.2-34.2-30.1-80.1-45-127.8-45-55.7 0-113.9 20.3-158.8 60.1-83.5 73.8-83.5 194.7 0 268.5 41.5 36.7 97.5 55 152.9 55.4h1.7c55.4 0 110-17.9 148.8-52.4 14.4-12.7 11.99-36.6.1-47.7zM144 208a32 32 0 100 64 32 32 0 000-64zM192 128a32 32 0 100 64 32 32 0 000-64zM288 112a32 32 0 100 64 32 32 0 000-64zM352 192a32 32 0 100 64 32 32 0 000-64z",
+  download: "M176 272l80 80 80-80M256 48v288M448 464H64",
+  person: "M258.9 48C141.92 46.42 46.42 141.92 48 258.9c1.56 112.19 92.91 203.54 205.1 205.1 117 1.6 212.48-93.9 210.88-210.88C462.44 140.91 371.09 49.56 258.9 48zM351 175.24c-5.08 67.56-56.31 122.76-111 122.76s-105.94-55.2-111-122.76C124 105 172.78 64 240 64s116 41 111 111.24zM121.34 382.1C136 342 192 304 256 304s120 38 134.66 78.1",
+  logout: "M304 336v40a40 40 0 01-40 40H104a40 40 0 01-40-40V136a40 40 0 0140-40h152c22.09 0 48 17.91 48 40v40M368 336l80-80-80-80M176 256h256",
+};
+
 export default function ReglagesPage() {
+  const { presta } = useEspace();
+  const [sub, setSub] = useState<Sub>(null);
+  const theme = THEME_LABELS[presta.theme ?? "epure"] ?? "Épuré";
+  const back = <button onClick={() => setSub(null)} className="self-start min-h-11 text-[15px] font-semibold text-accent-700">‹ Profil</button>;
+
+  if (sub) return (
+    <div className="flex flex-col gap-4 max-w-3xl">
+      {back}
+      {sub === "acomptes" && <DepositsCard />}
+      {sub === "agenda" && <CalendarCard />}
+      {sub === "apparence" && <ThemeCard />}
+      {sub === "compte" && <><PasswordCard /><AccountCard /></>}
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-6 max-w-3xl">
-      <div>
-        <h1 className="font-head text-3xl font-semibold text-stone-900">Réglages</h1>
-        <p className="text-sm text-stone-500">Les changements s&apos;appliquent aussi dans l&apos;app.</p>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-head text-3xl font-semibold text-stone-900">Mon lien</h1>
+        <a href={`/${presta.slug}`} target="_blank" className="text-sm font-semibold text-accent-700">Voir ma page</a>
       </div>
       <ProfileCard />
-      <ThemeCard />
-      <DepositsCard />
-      <CalendarCard />
-      <PasswordCard />
-      <AccountCard />
+      <p className={SECTION}>Réglages</p>
+      <div className="bg-surface border border-stone-200 rounded-2xl divide-y divide-stone-200 overflow-hidden">
+        <Row icon={IC.location} label="Lieux d'exercice" href="/espace/disponibilites" />
+        <Row icon={IC.card} label="Acomptes" onClick={() => setSub("acomptes")} />
+        <Row icon={IC.calendar} label="Mon agenda" onClick={() => setSub("agenda")} />
+        <Row icon={IC.palette} label="Apparence" value={theme} onClick={() => setSub("apparence")} />
+        <Row icon={IC.download} label="Exports compta" href="/espace/exports" />
+      </div>
+      <p className={SECTION}>Compte</p>
+      <div className="bg-surface border border-stone-200 rounded-2xl divide-y divide-stone-200 overflow-hidden">
+        <Row icon={IC.person} label="Gestion du compte" onClick={() => setSub("compte")} />
+        <Row icon={IC.logout} label="Se déconnecter" danger onClick={async () => { await sb().auth.signOut(); window.location.href = "/"; }} />
+      </div>
     </div>
   );
 }
@@ -40,7 +89,7 @@ function ProfileCard() {
   const { presta, reload } = useEspace();
   const [p, setP] = useState<Profile | null>(null);
   const [avatar, setAvatar] = useState<string | null>(presta.avatar_url);
-  const [busy, setBusy] = useState(false); const [saved, setSaved] = useState(false); const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false); const [saved, setSaved] = useState(false); const [err, setErr] = useState(""); const [copied, setCopied] = useState(false);
   useEffect(() => {
     sb().from("prestas").select("name, bio, phone, address, city, instagram, tiktok, website, other_link").eq("id", presta.id).maybeSingle()
       .then(({ data }) => setP(Object.fromEntries(Object.entries(data ?? {}).map(([k, v]) => [k, v ?? ""])) as Profile));
@@ -68,41 +117,54 @@ function ProfileCard() {
     if (error) return setErr(error.message);
     setSaved(true); setTimeout(() => setSaved(false), 2000); reload();
   }
-  if (!p) return <Card title="Profil"><p className="text-sm text-stone-400">Chargement…</p></Card>;
+  if (!p) return <p className="text-sm text-stone-400">Chargement…</p>;
   const f = (k: keyof Profile, label: string, ph: string, hint?: string) => (
     <Field label={label} hint={hint}><input value={p[k]} onChange={e => setP({ ...p, [k]: e.target.value })} placeholder={ph} className={inputCls} /></Field>
   );
   const link = `bookmeagain.com/${presta.slug}`;
+  const share = async () => { const url = `https://${link}`; if (navigator.share) { try { await navigator.share({ text: `Réserve ton rendez-vous en ligne : ${url}` }); } catch { /* annulé */ } } else navigator.clipboard?.writeText(url); };
   return (
-    <Card title="Profil">
-      <div className="flex items-center gap-4 mb-5">
-        <label className="cursor-pointer shrink-0">
-          {avatar ? <img src={avatar} alt="" className="w-20 h-20 rounded-2xl object-cover" /> : <div className="w-20 h-20 rounded-2xl bg-accent-50 flex items-center justify-center text-accent-700 text-2xl font-semibold">{p.name.charAt(0)}</div>}
-          <input type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && uploadAvatar(e.target.files[0])} />
-        </label>
-        <div className="min-w-0">
-          <p className="text-sm text-stone-500">Ton lien</p>
-          <div className="flex items-center gap-2"><a href={`/${presta.slug}`} target="_blank" className="text-accent-700 font-medium truncate">{link}</a>
-            <button onClick={() => navigator.clipboard.writeText(`https://${link}`)} className="text-xs text-stone-500 border border-stone-200 rounded-lg px-2 py-1">Copier</button></div>
-          <p className="text-xs text-stone-400 mt-1">Clique sur la photo pour la changer.</p>
+    <>
+      <div className="bg-accent-600 text-on-accent rounded-2xl p-5 flex flex-col gap-3">
+        <div className="flex items-center gap-4">
+          <label className="cursor-pointer shrink-0" title="Changer la photo">
+            {avatar ? <img src={avatar} alt="" className="w-16 h-16 rounded-full object-cover border-2 border-white/40" /> : <div className="w-16 h-16 rounded-full bg-white/25 flex items-center justify-center text-2xl font-semibold">{p.name.charAt(0)}</div>}
+            <input type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && uploadAvatar(e.target.files[0])} />
+          </label>
+          <div className="min-w-0">
+            <p className="font-head text-xl font-semibold truncate">{p.name}</p>
+            <p className="text-sm opacity-90 truncate">{link}</p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={() => { navigator.clipboard.writeText(`https://${link}`); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="flex-1 min-h-11 rounded-xl bg-white/20 text-sm font-semibold">{copied ? "Copié !" : "Copier"}</button>
+          <button onClick={share} className="flex-1 min-h-11 rounded-xl bg-stone-50 text-accent-700 text-sm font-bold">Partager mon lien</button>
         </div>
       </div>
-      <div className="grid sm:grid-cols-2 gap-4">
-        {f("name", "Nom affiché", "Sophie Beauté")}
-        {f("phone", "Téléphone", "06 12 34 56 78")}
-        {f("city", "Ville ou quartier", "Paris 15e", "Affiché sur ta page")}
-        {f("address", "Adresse exacte", "12 rue …", "Envoyée par email, jamais affichée")}
-      </div>
-      <Field label="Bio" className="mt-4"><textarea rows={3} value={p.bio} onChange={e => setP({ ...p, bio: e.target.value })} className={inputCls} placeholder="Ce qui te rend unique…" /></Field>
-      <div className="grid sm:grid-cols-2 gap-4 mt-4">
-        {f("instagram", "Instagram", "@moncompte")}
-        {f("tiktok", "TikTok", "@moncompte")}
-        {f("website", "Site web", "monsite.fr")}
-        {f("other_link", "Autre lien", "linktr.ee/…")}
-      </div>
-      {err && <p className="text-sm text-red-600 mt-3">{err}</p>}
-      <div className="flex items-center justify-end gap-3 mt-5"><Saved on={saved} /><Button variant="primary" disabled={busy} onClick={save}>{busy ? "Enregistrement…" : "Enregistrer"}</Button></div>
-    </Card>
+
+      <div className="flex items-center justify-between mt-2 -mb-3"><p className="text-[13px] font-bold text-stone-400 tracking-wider uppercase">Mes infos</p><Saved on={saved} /></div>
+      <Card>
+        <div className="grid sm:grid-cols-2 gap-4">
+          {f("name", "Nom affiché", "Sophie Beauté")}
+          {f("phone", "Téléphone", "06 12 34 56 78")}
+          {f("city", "Ville ou quartier", "Paris 15e", "Affiché sur ta page")}
+          {f("address", "Adresse exacte", "12 rue …", "Envoyée par email, jamais affichée")}
+        </div>
+        <Field label="Bio" className="mt-4"><textarea rows={3} value={p.bio} onChange={e => setP({ ...p, bio: e.target.value })} className={inputCls} placeholder="Ce qui te rend unique…" /></Field>
+      </Card>
+
+      <p className="text-[13px] font-bold text-stone-400 tracking-wider uppercase mt-2 -mb-3">Réseaux</p>
+      <Card>
+        <div className="grid sm:grid-cols-2 gap-4">
+          {f("instagram", "Instagram", "@moncompte")}
+          {f("tiktok", "TikTok", "@moncompte")}
+          {f("website", "Site web", "monsite.fr")}
+          {f("other_link", "Autre lien", "linktr.ee/…")}
+        </div>
+      </Card>
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      <button onClick={save} disabled={busy} className="min-h-12 rounded-xl bg-accent-600 text-on-accent font-bold disabled:opacity-50">{busy ? "Enregistrement…" : "Enregistrer mes infos"}</button>
+    </>
   );
 }
 
@@ -179,8 +241,8 @@ function DepositsCard() {
           <span><span className="block text-sm font-medium text-stone-900">Demander un acompte</span><span className="text-xs text-stone-500">Le montant se règle sur chaque prestation.</span></span>
           <Toggle checked={enabled} onChange={v => { setEnabled(v); save({ deposits_enabled: v }); }} />
         </label>
-        <Field label="Remboursé si la cliente annule"><Chips value={hours} onChange={h => { setHours(h); save({ cancel_refund_hours: h }); }} options={REFUND.map(h => ({ value: h, label: refundLabel(h) }))} /></Field>
-        <Field label="Acompte des clientes fidèles"><Chips value={loyal} onChange={v => { setLoyal(v); save({ loyal_deposit_percent: v }); }} options={LOYAL} /></Field>
+        <Field label="Remboursé si le/la client(e) annule"><Chips value={hours} onChange={h => { setHours(h); save({ cancel_refund_hours: h }); }} options={REFUND.map(h => ({ value: h, label: refundLabel(h) }))} /></Field>
+        <Field label="Acompte des client(e)s fidèles"><Chips value={loyal} onChange={v => { setLoyal(v); save({ loyal_deposit_percent: v }); }} options={LOYAL} /></Field>
       </div>
       {err && <p className="text-sm text-red-600 mt-3">{err}</p>}
     </Card>
@@ -258,7 +320,7 @@ function CalendarCard() {
 
       {askRegen && <Confirm title="Régénérer le lien ?" onClose={() => setAskRegen(false)} body="L'ancien lien cessera de fonctionner : il faudra réabonner tes agendas avec le nouveau."
         actions={<><Button onClick={() => setAskRegen(false)}>Annuler</Button><Button variant="primary" onClick={() => { setAskRegen(false); loadFeed(true); }}>Régénérer</Button></>} />}
-      {askOff && <Confirm title="Ne plus bloquer mes occupations ?" onClose={() => setAskOff(false)} body="Les créneaux pris dans ton agenda seront de nouveau proposés aux clientes."
+      {askOff && <Confirm title="Ne plus bloquer mes occupations ?" onClose={() => setAskOff(false)} body="Les créneaux pris dans ton agenda seront de nouveau proposés aux client(e)s."
         actions={<><Button onClick={() => setAskOff(false)}>Annuler</Button><Button variant="danger" onClick={disable}>Désactiver</Button></>} />}
     </Card>
   );
@@ -334,7 +396,7 @@ function AccountCard() {
       </div>
       {err && <p className="text-sm text-red-600 mt-3">{err}</p>}
       {ask === "blocked" && <Confirm title="Tu as encore des rendez-vous" onClose={() => setAsk(null)}
-        body={`Tu as ${upcoming || "des"} rendez-vous à venir. Annule-les d'abord depuis l'agenda : tes clientes seront prévenues par email. Tu pourras ensuite supprimer ton compte.`}
+        body={`Tu as ${upcoming || "des"} rendez-vous à venir. Annule-les d'abord depuis l'agenda : tes client(e)s seront prévenues par email. Tu pourras ensuite supprimer ton compte.`}
         actions={<><Button onClick={() => setAsk(null)}>Plus tard</Button><Link href="/espace/agenda"><Button variant="primary">Voir mon agenda</Button></Link></>} />}
       {ask === "confirm" && <Confirm title="Supprimer mon compte ?" onClose={() => setAsk(null)}
         body="Ton profil, tes prestations, ton planning et l'historique de tes réservations seront définitivement effacés. Cette action est irréversible."

@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Card, useEspace } from "@/components/espace/EspaceShell";
+import Messages from "@/components/espace/Messages";
 import { type Client, buildClients, download, fmtDate, fmtEuros, fmtTime, isLapsed, toCsv, wall } from "@/lib/espace/data";
 
 type Filter = "all" | "loyal" | "lapsed" | "new";
@@ -19,6 +20,10 @@ function ClientesPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("spent");
   const [open, setOpen] = useState<Client | null>(null);
+  // Interrupteur Client(e)s / Messages, mémorisé comme dans l'app.
+  const [mode, setMode] = useState<"clients" | "messages">("clients");
+  useEffect(() => { try { if (localStorage.getItem("espace.clients.mode") === "messages") setMode("messages"); } catch { /* stockage indisponible */ } }, []);
+  const changeMode = (m: "clients" | "messages") => { setMode(m); try { localStorage.setItem("espace.clients.mode", m); } catch { /* idem */ } };
 
   // Liens depuis la recherche ⌘K (?c=) et les conseils (?filtre=relancer).
   const linked = params.get("c");
@@ -53,16 +58,27 @@ function ClientesPage() {
   }
 
   const FILTERS: { id: Filter; label: string }[] = [
-    { id: "all", label: "Toutes" }, { id: "loyal", label: "Fidèles (3+)" },
-    { id: "lapsed", label: "Perdues de vue" }, { id: "new", label: "Une seule visite" },
+    { id: "all", label: "Tous" }, { id: "loyal", label: "Fidèles (3+)" },
+    { id: "lapsed", label: "Perdu(e)s de vue" }, { id: "new", label: "Une seule visite" },
   ];
+
+  const modeSwitch = (
+    <div role="tablist" className="flex bg-stone-100 rounded-xl p-[3px] lg:max-w-sm">
+      {([["clients", "Client(e)s"], ["messages", "Messages"]] as const).map(([v, l]) => (
+        <button key={v} role="tab" aria-selected={mode === v} onClick={() => changeMode(v)}
+          className={`flex-1 py-2 rounded-[10px] text-sm font-semibold ${mode === v ? "bg-surface text-accent-700 shadow-sm" : "text-stone-400"}`}>{l}</button>
+      ))}
+    </div>
+  );
+  if (mode === "messages") return <div className="flex flex-col gap-4">{modeSwitch}<Messages /></div>;
 
   return (
     <div className="flex flex-col gap-6">
+      {modeSwitch}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-head text-3xl font-semibold text-stone-900">Clientes</h1>
-          <p className="text-sm text-stone-500">Regroupées par email, sinon téléphone. Historique des 24 derniers mois.</p>
+          <h1 className="font-head text-3xl font-semibold text-stone-900">Client(e)s</h1>
+          <p className="text-sm text-stone-500">Regroupé(e)s par email, sinon téléphone. Historique des 24 derniers mois.</p>
         </div>
         <button onClick={exportCsv} className="text-sm bg-surface border border-stone-200 hover:bg-stone-100 rounded-xl px-4 py-2">Exporter la liste (CSV)</button>
       </div>
@@ -79,7 +95,7 @@ function ClientesPage() {
       </div>
       {filter === "lapsed" && (
         <p className="text-sm text-stone-600 bg-surface border border-stone-200 rounded-xl p-3">
-          Clientes déjà venues, sans RDV prévu, absentes depuis plus de deux fois leur rythme habituel (ou 60 jours). Un petit message peut les faire revenir.
+          Client(e)s déjà venu(e)s, sans RDV prévu, absent(e)s depuis plus de deux fois leur rythme habituel (ou 60 jours). Un petit message peut les faire revenir.
         </p>
       )}
 
@@ -87,7 +103,7 @@ function ClientesPage() {
         <table className="w-full text-sm">
           <thead className="text-left text-stone-500 border-b border-stone-200">
             <tr>
-              <Th onClick={() => setSort("name")} active={sort === "name"}>Cliente</Th>
+              <Th onClick={() => setSort("name")} active={sort === "name"}>Client(e)</Th>
               <Th onClick={() => setSort("visits")} active={sort === "visits"} right>Visites</Th>
               <Th onClick={() => setSort("spent")} active={sort === "spent"} right>Dépensé</Th>
               <Th onClick={() => setSort("last")} active={sort === "last"}>Dernière visite</Th>
@@ -96,7 +112,7 @@ function ClientesPage() {
             </tr>
           </thead>
           <tbody>
-            {list.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-stone-400">Aucune cliente.</td></tr>}
+            {list.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-stone-400">Aucun(e) client(e).</td></tr>}
             {list.map(c => (
               <tr key={c.key} onClick={() => setOpen(c)} className="border-b border-stone-100 last:border-0 hover:bg-stone-50 cursor-pointer">
                 <td className="px-4 py-3">
@@ -139,7 +155,7 @@ function ClientPanel({ c, onClose }: { c: Client; onClose: () => void }) {
         <div className="flex justify-between items-start">
           <div>
             <h2 className="font-head text-2xl font-semibold text-stone-900">{c.name}</h2>
-            <p className="text-sm text-stone-500">Cliente depuis {fmtDate(c.first, { month: "long", year: "numeric" })}</p>
+            <p className="text-sm text-stone-500">Client(e) depuis {fmtDate(c.first, { month: "long", year: "numeric" })}</p>
           </div>
           <button onClick={onClose} className="text-stone-400 hover:text-stone-800 text-xl leading-none">×</button>
         </div>
