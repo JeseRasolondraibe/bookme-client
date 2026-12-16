@@ -4,6 +4,7 @@ import { Button, Confirm, Field, inputCls } from "@/components/espace/ui";
 import { cancel, reschedule, restore, toBookedAt, updateContact } from "@/lib/espace/bookingActions";
 import { useEspace } from "@/components/espace/EspaceShell";
 import MobileAgenda from "@/components/espace/MobileAgenda";
+import MobileBooking from "@/components/espace/MobileBooking";
 import { type Booking, DAYS, MONTHS, dayKey, dow, fmtDate, fmtEuros, fmtTime, wall } from "@/lib/espace/data";
 
 // Agenda grand écran. Déplacer (fiche ou glisser-déposer), annuler, réactiver :
@@ -77,7 +78,8 @@ export default function AgendaPage() {
 
       <p className="text-xs text-stone-400">Glisse un RDV pour le déplacer, ou clique dessus pour le modifier. Le/la client(e) est prévenu(e) par email à chaque changement.</p>
     </div>
-      {open && <Detail b={open} all={bookings} now={now} onClose={() => setOpen(null)} onChanged={() => { setOpen(null); reload(); }} />}
+      {open && <MobileBooking b={open} all={bookings} now={now} onClose={() => setOpen(null)} onChanged={() => { setOpen(null); reload(); }} />}
+      {open && <div className="hidden lg:block"><Detail b={open} all={bookings} now={now} onClose={() => setOpen(null)} onChanged={() => { setOpen(null); reload(); }} /></div>}
       {drop && (
         <Confirm title="Déplacer ce rendez-vous ?" onClose={() => setDrop(null)}
           body={<>

@@ -22,7 +22,12 @@ function ClientesPage() {
   const [open, setOpen] = useState<Client | null>(null);
   // Interrupteur Client(e)s / Messages, mémorisé comme dans l'app.
   const [mode, setMode] = useState<"clients" | "messages">("clients");
-  useEffect(() => { try { if (localStorage.getItem("espace.clients.mode") === "messages") setMode("messages"); } catch { /* stockage indisponible */ } }, []);
+  // ?rdv=<id> (lien « Messages » de la fiche RDV) : ouvre directement la conversation.
+  const rdv = params.get("rdv");
+  useEffect(() => {
+    if (rdv) { setMode("messages"); return; }
+    try { if (localStorage.getItem("espace.clients.mode") === "messages") setMode("messages"); } catch { /* stockage indisponible */ }
+  }, [rdv]);
   const changeMode = (m: "clients" | "messages") => { setMode(m); try { localStorage.setItem("espace.clients.mode", m); } catch { /* idem */ } };
 
   // Liens depuis la recherche ⌘K (?c=) et les conseils (?filtre=relancer).
@@ -70,7 +75,7 @@ function ClientesPage() {
       ))}
     </div>
   );
-  if (mode === "messages") return <div className="flex flex-col gap-4">{modeSwitch}<Messages /></div>;
+  if (mode === "messages") return <div className="flex flex-col gap-4">{modeSwitch}<Messages initialOpen={rdv} /></div>;
 
   return (
     <div className="flex flex-col gap-6">

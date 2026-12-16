@@ -21,11 +21,11 @@ function when(iso: string) {
     : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 }
 
-export default function Messages() {
+export default function Messages({ initialOpen = null }: { initialOpen?: string | null } = {}) {
   const { presta } = useEspace();
   const [items, setItems] = useState<Conv[] | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(initialOpen);
 
   const load = useCallback(async () => {
     const [{ data: msgs }, { data: me }] = await Promise.all([
