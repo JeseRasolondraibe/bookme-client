@@ -6,6 +6,7 @@ import { Button, Chips, Confirm, Field, Toggle, inputCls, resizeImage } from "@/
 import { sb } from "@/lib/espace/client";
 import { WEB_THEMES } from "@/lib/themes";
 import { parisNow } from "@/lib/espace/data";
+import { FollowUpQuestions, PaymentMethods, PriceRules, SmsReminders } from "@/components/espace/ProfileExtras";
 
 // Profil : mêmes écritures que l'app (profile.tsx, appearance.tsx, deposits.tsx, calendar-sync.tsx, account.tsx).
 
@@ -19,7 +20,7 @@ type Profile = { name: string; bio: string; phone: string; address: string; city
 
 // Ordre identique à l'écran Profil de l'app (bookme-fresh/app/(app)/profile.tsx) :
 // Mon lien › Mes infos › Réseaux › Enregistrer › Réglages › Compte.
-type Sub = null | "acomptes" | "agenda" | "apparence" | "compte";
+type Sub = null | "acomptes" | "paiement" | "regles" | "questions" | "notifications" | "agenda" | "sms" | "apparence" | "compte";
 const ROW = "w-full flex items-center gap-3 px-4 min-h-[52px] text-left text-[15px] text-stone-900 hover:bg-stone-50 active:bg-stone-50";
 const SECTION = "text-[13px] font-bold text-stone-400 tracking-wider uppercase mt-2 -mb-3";
 
@@ -38,6 +39,11 @@ const IC = {
   card: "M48 96h416a32 32 0 0132 32v256a32 32 0 01-32 32H48a32 32 0 01-32-32V128a32 32 0 0132-32zM16 192h480M96 302h80v20H96z",
   calendar: "M96 80h320a48 48 0 0148 48v288a48 48 0 01-48 48H96a48 48 0 01-48-48V128a48 48 0 0148-48zM128 48v32M384 48v32M464 160H48",
   palette: "M430.11 347.9c-6.6-6.1-16.3-7.6-24.6-9-11.5-1.9-15.9-4-22.6-10-14.3-12.7-14.3-31.1 0-43.8l30.3-26.9c46.4-41 46.4-108.2 0-149.2-34.2-30.1-80.1-45-127.8-45-55.7 0-113.9 20.3-158.8 60.1-83.5 73.8-83.5 194.7 0 268.5 41.5 36.7 97.5 55 152.9 55.4h1.7c55.4 0 110-17.9 148.8-52.4 14.4-12.7 11.99-36.6.1-47.7zM144 208a32 32 0 100 64 32 32 0 000-64zM192 128a32 32 0 100 64 32 32 0 000-64zM288 112a32 32 0 100 64 32 32 0 000-64zM352 192a32 32 0 100 64 32 32 0 000-64z",
+  wallet: "M366.05 146V96a41.84 41.84 0 00-52.39-40.39L97.13 120A47.62 47.62 0 0064 165.71V208M48 160h352a32 32 0 0132 32v224a32 32 0 01-32 32H48a32 32 0 01-32-32V192a32 32 0 0132-32zM368 320a32 32 0 100-64 32 32 0 000 64z",
+  tags: "M403.29 32H280.36a14.46 14.46 0 00-10.2 4.2L24.4 281.9a28.85 28.85 0 000 40.7l117 117a28.86 28.86 0 0040.71 0L427.8 194a14.46 14.46 0 004.2-10.2v-123A28.66 28.66 0 00403.29 32zM352 144h.01M230 480l262-262a13.81 13.81 0 004-10V80",
+  clipboard: "M336 64h32a48 48 0 0148 48v320a48 48 0 01-48 48H144a48 48 0 01-48-48V112a48 48 0 0148-48h32M208 32h96a16 16 0 0116 16v16a32 32 0 01-32 32h-64a32 32 0 01-32-32V48a16 16 0 0116-16z",
+  bell: "M427.68 351.43C402 320 383.87 304 383.87 217.35 383.87 138 343.35 109.73 310 96c-4.43-1.82-8.6-6-9.95-10.55C294.2 65.54 277.8 48 256 48s-38.21 17.55-44 37.47c-1.35 4.6-5.52 8.71-9.95 10.53-33.39 13.75-73.87 41.92-73.87 121.35C128.13 304 110 320 84.32 351.43 73.68 364.45 83 384 101.61 384h308.88c18.51 0 27.77-19.61 17.19-32.57zM320 384v16a64 64 0 01-128 0v-16",
+  chat: "M408 64H104a56.16 56.16 0 00-56 56v192a56.16 56.16 0 0056 56h40v80l93.72-78.14a8 8 0 015.13-1.86H408a56.16 56.16 0 0056-56V120a56.16 56.16 0 00-56-56zM160 224h.01M256 224h.01M352 224h.01",
   download: "M176 272l80 80 80-80M256 48v288M448 464H64",
   person: "M258.9 48C141.92 46.42 46.42 141.92 48 258.9c1.56 112.19 92.91 203.54 205.1 205.1 117 1.6 212.48-93.9 210.88-210.88C462.44 140.91 371.09 49.56 258.9 48zM351 175.24c-5.08 67.56-56.31 122.76-111 122.76s-105.94-55.2-111-122.76C124 105 172.78 64 240 64s116 41 111 111.24zM121.34 382.1C136 342 192 304 256 304s120 38 134.66 78.1",
   logout: "M304 336v40a40 40 0 01-40 40H104a40 40 0 01-40-40V136a40 40 0 0140-40h152c22.09 0 48 17.91 48 40v40M368 336l80-80-80-80M176 256h256",
@@ -49,10 +55,19 @@ export default function ReglagesPage() {
   const theme = THEME_LABELS[presta.theme ?? "epure"] ?? "Épuré";
   const back = <button onClick={() => setSub(null)} className="self-start min-h-11 text-[15px] font-semibold text-accent-700">‹ Profil</button>;
 
+  if (sub === "regles") return <div className="max-w-3xl"><PriceRules onBack={() => setSub(null)} /></div>;
   if (sub) return (
     <div className="flex flex-col gap-4 max-w-3xl">
       {back}
       {sub === "acomptes" && <DepositsCard />}
+      {sub === "paiement" && <PaymentMethods />}
+      {sub === "questions" && <FollowUpQuestions />}
+      {sub === "sms" && <SmsReminders />}
+      {sub === "notifications" && <div className="flex flex-col gap-3">
+        <h1 className="font-head text-[28px] text-stone-900">Notifications</h1>
+        <p className="text-sm text-stone-500 leading-snug">Les notifications (nouveau RDV, message, rappel du soir) arrivent sur ton téléphone via l&apos;app Book Me Again. Pour les activer ou vérifier qu&apos;elles fonctionnent, ouvre l&apos;app › Profil › Notifications.</p>
+        <p className="text-sm text-stone-500 leading-snug">Sur le web, la pastille de l&apos;onglet Client(e)s t&apos;indique les messages non lus.</p>
+      </div>}
       {sub === "agenda" && <CalendarCard />}
       {sub === "apparence" && <ThemeCard />}
       {sub === "compte" && <><PasswordCard /><AccountCard /></>}
@@ -70,7 +85,12 @@ export default function ReglagesPage() {
       <div className="bg-surface border border-stone-200 rounded-2xl divide-y divide-stone-200 overflow-hidden">
         <Row icon={IC.location} label="Lieux d'exercice" href="/espace/disponibilites" />
         <Row icon={IC.card} label="Acomptes" onClick={() => setSub("acomptes")} />
+        <Row icon={IC.wallet} label="Moyens de paiement" onClick={() => setSub("paiement")} />
+        <Row icon={IC.tags} label="Règles de prix" onClick={() => setSub("regles")} />
+        <Row icon={IC.clipboard} label="Questions de suivi" onClick={() => setSub("questions")} />
+        <Row icon={IC.bell} label="Notifications" onClick={() => setSub("notifications")} />
         <Row icon={IC.calendar} label="Mon agenda" onClick={() => setSub("agenda")} />
+        <Row icon={IC.chat} label="Rappels SMS" onClick={() => setSub("sms")} />
         <Row icon={IC.palette} label="Apparence" value={theme} onClick={() => setSub("apparence")} />
         <Row icon={IC.download} label="Exports compta" href="/espace/exports" />
       </div>
