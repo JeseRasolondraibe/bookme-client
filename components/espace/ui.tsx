@@ -49,7 +49,8 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 /** Panneau latéral (édition). Échap ou clic à l'extérieur pour fermer. */
-export function Drawer({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }) {
+/** sheet : sur mobile, plein écran avec « Annuler » à gauche et le titre centré (feuille de l'app). */
+export function Drawer({ title, onClose, children, footer, wide, sheet }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean; sheet?: boolean }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
@@ -57,12 +58,19 @@ export function Drawer({ title, onClose, children, footer, wide }: { title: stri
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
       <aside className={`w-full ${wide ? "max-w-2xl" : "max-w-lg"} h-full bg-surface flex flex-col shadow-2xl`} onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200">
+        {sheet && (
+          <div className="lg:hidden grid grid-cols-[1fr_auto_1fr] items-center px-4 h-14 border-b border-stone-200" style={{ marginTop: "env(safe-area-inset-top)" }}>
+            <button onClick={onClose} className="justify-self-start text-[15px] text-accent-700">Annuler</button>
+            <h2 className="text-[17px] font-semibold text-stone-900">{title}</h2>
+            <span />
+          </div>
+        )}
+        <div className={`${sheet ? "hidden lg:flex" : "flex"} items-center justify-between px-6 py-4 border-b border-stone-200`}>
           <h2 className="font-head text-xl font-semibold text-stone-900">{title}</h2>
           <button onClick={onClose} aria-label="Fermer" className="text-stone-400 hover:text-stone-800 text-2xl leading-none">×</button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">{children}</div>
-        {footer && <div className="px-6 py-4 border-t border-stone-200 flex gap-2 justify-end">{footer}</div>}
+        {footer && <div className="px-6 py-4 border-t border-stone-200 flex gap-2 justify-end" style={sheet ? { paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" } : undefined}>{footer}</div>}
       </aside>
     </div>
   );

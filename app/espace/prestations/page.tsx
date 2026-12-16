@@ -48,23 +48,45 @@ export default function PrestationsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-head text-3xl font-semibold text-stone-900">Prestations</h1>
-          <p className="text-sm text-stone-500">Ce que tes client(e)s peuvent réserver sur ta page.</p>
+      <div className="flex items-center lg:items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-head text-[28px] lg:text-3xl font-semibold text-stone-900">Prestations</h1>
+          <p className="text-sm text-stone-500">Ce que tes client(e)s peuvent réserver<span className="hidden lg:inline"> sur ta page</span></p>
         </div>
-        <Button variant="primary" onClick={() => setEditing({})}>+ Nouvelle prestation</Button>
+        <button onClick={() => setEditing({})} className="lg:hidden shrink-0 flex items-center gap-1 rounded-xl bg-accent-600 text-on-accent px-3.5 min-h-10 text-sm font-semibold">+ Ajouter</button>
+        <Button variant="primary" className="hidden lg:block" onClick={() => setEditing({})}>+ Nouvelle prestation</Button>
       </div>
 
       {!services ? <p className="text-sm text-stone-400">Chargement…</p>
         : services.length === 0 ? (
           <div className="bg-surface border border-dashed border-stone-300 rounded-2xl p-10 text-center">
             <p className="font-head text-lg text-stone-900">Ajoute ta première prestation</p>
-            <p className="text-sm text-stone-500 mt-1">Nom, durée et prix suffisent pour commencer.</p>
-            <Button variant="primary" className="mt-4" onClick={() => setEditing({})}>Créer une prestation</Button>
+            <p className="text-sm text-stone-500 mt-1">Nom, durée et prix : c&apos;est tout ce qu&apos;il faut pour être réservable.</p>
+            <Button variant="primary" className="mt-4" onClick={() => setEditing({})}>Nouvelle prestation</Button>
           </div>
         ) : (
-          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          <>
+          {/* Mobile : une carte, une ligne par prestation, comme l'app. */}
+          <div className="lg:hidden bg-surface border border-stone-200 rounded-2xl px-4 divide-y divide-stone-200">
+            {services.map(svc => (
+              <div key={svc.id} className="flex items-center gap-3 py-3">
+                <button onClick={() => setEditing(svc)} className="flex-1 min-w-0 flex items-center gap-3 text-left">
+                  {svc.photo_url
+                    ? <img src={svc.photo_url} alt="" className={`w-12 h-12 rounded-xl object-cover shrink-0 ${svc.is_active ? "" : "opacity-40"}`} />
+                    : <span className={`w-12 h-12 rounded-xl bg-accent-50 text-accent-700 flex items-center justify-center shrink-0 ${svc.is_active ? "" : "opacity-40"}`}>
+                        <svg viewBox="0 0 512 512" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={32} strokeLinejoin="round" aria-hidden><rect x="48" y="80" width="416" height="352" rx="48" /><circle cx="336" cy="176" r="32" /><path d="M304 335.79l-90.66-90.49a32 32 0 00-43.87-1.3L48 352M224 432l123.34-123.34a32 32 0 0143.11-2L464 368" /></svg>
+                      </span>}
+                  <span className="flex-1 min-w-0">
+                    <span className={`block text-[15px] font-semibold truncate ${svc.is_active ? "text-stone-900" : "text-stone-400"}`}>{svc.name}</span>
+                    <span className="block text-[13px] text-stone-400">{formatDuration(svc.duration_min)} · {fmtEuros(svc.price)}</span>
+                    {!svc.is_active && <span className="block text-xs text-stone-400">Masquée de ta page</span>}
+                  </span>
+                </button>
+                <Toggle checked={svc.is_active} onChange={() => toggleActive(svc)} label={`${svc.name} visible sur ma page`} />
+              </div>
+            ))}
+          </div>
+          <div className="hidden lg:grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {services.map(svc => (
               <div key={svc.id} className={`bg-surface border border-stone-200 rounded-2xl overflow-hidden flex flex-col ${svc.is_active ? "" : "opacity-60"}`}>
                 <button onClick={() => setEditing(svc)} className="text-left flex-1">
@@ -85,6 +107,7 @@ export default function PrestationsPage() {
               </div>
             ))}
           </div>
+          </>
         )}
 
       {editing && <Editor svc={editing} prestaId={presta.id} rules={rules} depositsOn={depositsOn} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
@@ -100,6 +123,7 @@ function Editor({ svc, prestaId, rules, depositsOn, onClose, onSaved }: { svc: P
   const [isActive, setIsActive] = useState(svc.is_active ?? true);
   const [depType, setDepType] = useState<"none" | "fixed" | "percent">(svc.deposit_type ?? "none");
   const [depValue, setDepValue] = useState(svc.deposit_value ? String(svc.deposit_value).replace(".", ",") : "");
+  const [showAllDur, setShowAllDur] = useState(svc.duration_min != null && !QUICK.includes(svc.duration_min));
   const [rebook, setRebook] = useState<number | null>(svc.rebook_days ?? null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(svc.photo_url ?? null);
@@ -228,11 +252,11 @@ function Editor({ svc, prestaId, rules, depositsOn, onClose, onSaved }: { svc: P
   const durOptions = DURATIONS.includes(duration) ? DURATIONS : [...DURATIONS, duration].sort((a, b) => a - b);
 
   return (
-    <Drawer title={svc.id ? "Modifier la prestation" : "Nouvelle prestation"} onClose={onClose}
+    <Drawer sheet title={svc.id ? "Modifier la prestation" : "Nouvelle prestation"} onClose={onClose}
       footer={<>
         {svc.id && <Button variant="danger" onClick={askDelete} className="mr-auto">Supprimer</Button>}
-        <Button onClick={onClose}>Annuler</Button>
-        <Button variant="primary" onClick={save} disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer"}</Button>
+        <Button onClick={onClose} className="hidden lg:block">Annuler</Button>
+        <Button variant="primary" onClick={save} disabled={busy} className="flex-1 lg:flex-none">{busy ? "Enregistrement…" : "Enregistrer"}</Button>
       </>}>
       <label className="block cursor-pointer">
         {preview ? <img src={preview} alt="" className="w-full aspect-[4/3] object-cover rounded-2xl" />
@@ -241,53 +265,56 @@ function Editor({ svc, prestaId, rules, depositsOn, onClose, onSaved }: { svc: P
         {preview && <span className="text-xs text-accent-600 mt-1.5 inline-block">Changer la photo</span>}
       </label>
 
-      <Field label="Nom de la prestation"><input value={name} onChange={e => setName(e.target.value)} placeholder="Pose semi-permanent" className={inputCls} autoFocus={!svc.id} /></Field>
+      <Field label="Nom de la prestation"><input value={name} onChange={e => setName(e.target.value)} placeholder="Ex. : Pose gel complète" className={inputCls} autoFocus={!svc.id} /></Field>
 
       <Field label="Durée">
-        <div className="flex flex-wrap gap-2 items-center">
-          <Chips value={QUICK.includes(duration) ? duration : -1} options={QUICK.map(d => ({ value: d, label: formatDuration(d) }))} onChange={v => setDuration(v)} />
-          <select value={duration} onChange={e => setDuration(Number(e.target.value))} className={`${inputCls} !w-auto !py-1.5`}>
-            {durOptions.map(d => <option key={d} value={d}>{formatDuration(d)}</option>)}
-          </select>
+        <div className="flex flex-wrap gap-2">
+          {(showAllDur ? durOptions : QUICK).map(d => (
+            <button key={d} onClick={() => setDuration(d)} aria-pressed={duration === d}
+              className={`px-3.5 py-2 rounded-xl border text-sm font-semibold ${duration === d ? "bg-accent-600 border-accent-600 text-on-accent" : "bg-surface border-stone-200 text-stone-900"}`}>{formatDuration(d)}</button>
+          ))}
+          {!showAllDur && <button onClick={() => setShowAllDur(true)} className="px-3.5 py-2 rounded-xl border border-stone-200 bg-surface text-sm font-semibold text-stone-900">Autre</button>}
         </div>
       </Field>
 
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Prix (€)"><input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} placeholder="35" className={inputCls} /></Field>
-        <Field label="Visible sur ma page"><div className="pt-2"><Toggle checked={isActive} onChange={setIsActive} /></div></Field>
-      </div>
+      <Field label="Prix"><div className="relative"><input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} placeholder="45" className={`${inputCls} pr-8`} /><span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 text-sm">€</span></div></Field>
 
-      <Field label="Acompte en ligne" hint={depositsOn ? undefined : "Active les acomptes dans Réglages"}>
-        <Chips value={depType} onChange={setDepType} options={[{ value: "none", label: "Aucun" }, { value: "fixed", label: "Montant €" }, { value: "percent", label: "Pourcentage" }]} />
-        {depType !== "none" && <input inputMode="decimal" value={depValue} onChange={e => setDepValue(e.target.value)} placeholder={depType === "percent" ? "30 (%)" : "10 (€)"} className={`${inputCls} mt-2`} />}
+      <Field label="Acompte en ligne" hint="Profil › Acomptes">
+        {!depositsOn && <p className="text-xs text-stone-500 bg-stone-100 rounded-lg px-3 py-2 mb-2">Pour demander un acompte, connecte d&apos;abord ton compte Stripe et active les acomptes dans Profil › Acomptes.</p>}
+        <div className={depositsOn ? "" : "opacity-40 pointer-events-none"}>
+          <Chips value={depType} onChange={setDepType} options={[{ value: "none", label: "Aucun" }, { value: "fixed", label: "Montant €" }, { value: "percent", label: "% du prix" }]} />
+          {depType !== "none" && <input inputMode="decimal" value={depValue} onChange={e => setDepValue(e.target.value)} placeholder={depType === "percent" ? "30 (%)" : "10 (€)"} className={`${inputCls} mt-2`} />}
+        </div>
       </Field>
 
-      <Field label="À refaire tous les…" hint="Rappel du rythme"><Chips value={rebook} onChange={setRebook} options={REBOOK} /></Field>
+      <Field label="À refaire tous les…" hint="Marketing"><Chips value={rebook} onChange={setRebook} options={REBOOK} /></Field>
 
       <Field label="Description" hint="Facultatif">
-        <textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Ce qui est inclus, conseils avant le RDV…" className={inputCls} />
+        <textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Ex. : dépose comprise, couleur au choix" maxLength={200} className={inputCls} />
       </Field>
 
       {svc.id ? (
         <>
-          <Field label="Options" hint="Suppléments cochés par le/la client(e)">
+          <Field label="Options" hint={options.length ? String(options.length) : undefined}>
+            <p className="text-xs text-stone-400 mb-2">Ton client(e) peut en cocher plusieurs. Elles ajoutent un prix, pas de temps : la durée de la prestation doit déjà être le maximum.</p>
             <ul className="flex flex-col gap-1.5 mb-2">
               {options.map(o => (
                 <li key={o.id} className="flex justify-between items-center bg-stone-100 rounded-lg px-3 py-2 text-sm">
-                  <span>{o.name} · {o.price ? `+${fmtEuros(o.price)}` : "gratuit"}</span>
+                  <span>{o.name} · {o.price ? `+ ${fmtEuros(o.price)}` : "inclus"}</span>
                   <button onClick={() => removeOption(o)} className="text-stone-400 hover:text-red-600" aria-label="Supprimer l'option">×</button>
                 </li>
               ))}
             </ul>
             <div className="flex gap-2">
-              <input value={optName} onChange={e => setOptName(e.target.value)} placeholder="Nail art" className={inputCls} />
+              <input value={optName} onChange={e => setOptName(e.target.value)} placeholder="Ex. : Nail art" className={inputCls} />
               <input value={optPrice} onChange={e => setOptPrice(e.target.value)} inputMode="decimal" placeholder="€" className={`${inputCls} !w-24`} />
               <Button onClick={addOption}>Ajouter</Button>
             </div>
           </Field>
 
-          {rules.length > 0 && (
-            <Field label="Règles de prix appliquées">
+          {(
+            <Field label="Règles de prix">
+              {rules.length === 0 && <p className="text-xs text-stone-400">Aucune règle. Crée-en une (dernière minute, samedi…) dans Profil › Règles de prix.</p>}
               <div className="flex flex-col gap-2">
                 {rules.map(r => (
                   <label key={r.id} className="flex items-center justify-between text-sm">
@@ -299,7 +326,12 @@ function Editor({ svc, prestaId, rules, depositsOn, onClose, onSaved }: { svc: P
             </Field>
           )}
 
-          <Field label="Vidéos TikTok" hint="Portfolio">
+          <label className="flex items-center justify-between gap-3 text-sm">
+            <span><span className="block font-semibold text-stone-900">Visible sur ma page</span>{!isActive && <span className="block text-xs text-stone-400">Tes client(e)s ne la verront pas</span>}</span>
+            <Toggle checked={isActive} onChange={setIsActive} />
+          </label>
+
+          <Field label="Vidéos TikTok" hint={videos.length ? String(videos.length) : undefined}>
             <ul className="flex flex-col gap-1.5 mb-2">
               {videos.map(v => (
                 <li key={v.id} className="flex justify-between items-center bg-stone-100 rounded-lg px-3 py-2 text-sm">
@@ -315,7 +347,13 @@ function Editor({ svc, prestaId, rules, depositsOn, onClose, onSaved }: { svc: P
           </Field>
           {subError && <p className="text-sm text-red-600">{subError}</p>}
         </>
-      ) : <p className="text-xs text-stone-400">Options, vidéos et règles de prix s&apos;ajoutent après le premier enregistrement.</p>}
+      ) : <>
+        <p className="text-xs text-stone-400">Enregistre d&apos;abord la prestation pour y ajouter des options, des règles de prix et des vidéos.</p>
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span className="font-semibold text-stone-900">Visible sur ma page</span>
+          <Toggle checked={isActive} onChange={setIsActive} />
+        </label>
+      </>}
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
